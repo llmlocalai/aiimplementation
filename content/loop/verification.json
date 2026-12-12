@@ -1,0 +1,200 @@
+{
+  "id": "verification",
+  "order": 7,
+  "title": { "en": "Verification", "zh": "验证" },
+  "hook": {
+    "en": "Verification lets you stop reading every diff, but only when the check runs the real thing and the change can't touch its judge.",
+    "zh": "验证让你不必逐行看每个 diff，前提是检查真的把东西跑起来，而且被检查的改动碰不到它的裁判。"
+  },
+  "readMinutes": 13,
+  "lastChecked": "2026-12-12",
+  "numbers": [
+    {
+      "value": "~90%",
+      "label": { "en": "of the Claude Code team's code is written and reviewed by Claude, which only works because checks catch most mistakes", "zh": "Claude Code 团队约 90% 的代码由 Claude 编写并由 Claude 审查，这之所以可行，是因为大多数错误由检查拦下" },
+      "src": "https://claude.dev/blog/how-the-claude-code-team-thinks-about-verification/"
+    },
+    {
+      "value": "+10 pts",
+      "label": { "en": "task success from a separate grader checking against a rubric (up to), largest gains on the hardest problems", "zh": "用独立评分者按评分标准检查后，任务成功率最多提升 10 个百分点，越难的题提升越大" },
+      "src": "https://claude.dev/blog/how-the-claude-code-team-thinks-about-verification/"
+    },
+    {
+      "value": "+89%",
+      "label": { "en": "cost per ticket when a reviewer model checks every tool call, with no accuracy gain (Opus 5.5 era)", "zh": "让审查模型检查每一次工具调用后，每张工单成本上升约 89%，准确率没有提高（Opus 5.5 时代）" },
+      "src": "https://claude.dev/blog/unhobbling-agent-harnesses/"
+    },
+    {
+      "value": "42%",
+      "label": { "en": "chance a 75%-per-trial agent passes all 3 trials: (0.75)³, the pass^k view of reliability", "zh": "单次成功率 75% 的智能体连续 3 次全部通过的概率：(0.75)³，即 pass^k 视角下的可靠性" },
+      "src": "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents"
+    }
+  ],
+  "plain": {
+    "en": "Claude Code works in a loop: gather context, take action, verify results. Verification is the step where something other than Claude's own opinion decides whether the work is done.\n\nTake a checkout bug. A weak verify step is Claude rereading its diff and saying it looks right. A medium one is running the unit tests. A strong one is starting the app, adding an item to a cart in a real browser, clicking Place order, and taking a screenshot of the confirmation page. The first two can pass while the feature is still broken. The third is hard to fool: either the whole flow works or it doesn't.\n\nThe Claude Code team says about 90% of its code is written and reviewed by Claude. That is only possible because checks, not people, catch most mistakes. Without checks you can supervise one or two Claudes, because you have to look at everything yourself. With them you can run dozens and review the evidence instead of the diffs.\n\nThree ideas carry the rest of this page. Verify by running the change. Keep the judge separate from the worker. Never let a change edit the check that judges it. And remember that a check is also a definition of done: if the check only asks whether it compiles, a shallow result passes.",
+    "zh": "Claude Code 按一个循环工作：收集上下文、执行操作、验证结果。验证（verification）这一步，是由 Claude 自己的看法之外的东西来判断活到底干完没有。\n\n以一个结账 bug 为例。弱的验证是 Claude 重读自己的 diff，说“看起来没问题”。中等的验证是跑单元测试。强的验证是把应用启动起来，在真实浏览器里把商品加进购物车，点“下单”，再截一张确认页的图。前两种在功能仍然坏着的时候也可能通过；第三种很难骗过去：整个流程要么通，要么不通。\n\nClaude Code 团队说，他们约 90% 的代码由 Claude 编写、由 Claude 审查。这之所以可行，是因为大多数错误由检查而不是人来拦下。没有检查，你只能盯一两个 Claude，因为每样东西都得自己看；有了检查，你可以同时跑几十个，看的是证据而不是 diff。\n\n本页其余内容围绕三点：验证就是把改动跑起来；裁判和干活的人分开；改动永远不能修改评判它的检查。还要记住，检查本身就是“完成”的定义：如果检查只问“能不能编译”，那么一个很浅的结果也会通过。"
+  },
+  "inside": {
+    "en": "**1. Where Claude Code lets you put the check.** The docs sort them by who decides:\n\n| Mechanism | What happens | Who decides |\n|---|---|---|\n| Prompt: `run the auth tests and keep going until they pass` | Claude runs them and judges when it is satisfied | Claude |\n| `/goal <condition>` (v2.1.139) | After every turn a separate model checks the conversation against the condition; Claude keeps working until it is met | another model |\n| `verify` skill / `/verify` | Builds and runs your app and looks at the result; records what worked in `.claude/skills/verify/SKILL.md`. Since v2.1.286 Claude is told to run a skill named `verify` right before committing (not for docs-only or tests-only commits) | Claude, following your recipe |\n| `/code-review` (renamed from `/simplify` in v2.1.147) | Reviews the diff in a fresh subagent that has not seen your conversation | a separate context |\n| `Stop` hook | Your command runs whenever Claude tries to end its turn; exit code 2 sends Claude back to work with your stderr as the reason | the harness |\n| CI, branch protection | Runs outside the session | the harness / a person |\n\nThe `Stop` hook is the only one in the session that Claude cannot skip. Its limit: after eight consecutive continuations with no tool call between them, Claude Code overrides the next block and ends the turn (`CLAUDE_CODE_STOP_HOOK_BLOCK_CAP` raises it). The hook input carries `stop_hook_active` so your script can avoid blocking forever. A `prompt` or `agent` hook asks another model, so it is not deterministic.\n\n**2. The Claude Code team's pipeline** (post of 2026-11-16):\n\n1. Cheap checks first: Claude runs tests, build and linter before opening a pull request.\n2. Run the change end to end: Claude in Chrome for web, an iOS or Android MCP for mobile, computer use for desktop, a local service for backend.\n3. If a check still fails after **three rounds** of fixes, Claude stops and brings in a human.\n4. A **39-item reliability checklist**. Each item has a trigger readable from a diff, a check, and the incidents behind it. Claude checks only the items whose trigger matches, usually 3 to 10.\n5. One reviewer, tuned with a `REVIEW.md`, not a stack of reviewers. Each round builds on earlier rounds instead of rechecking from scratch.\n6. Code Review reads `REVIEW.md` from the base branch, never from the pull request. A review counts only for the commit it reviewed.\n7. Every commit is stamped with how it was verified, including `none`. A commit gate (off / observe / enforce) blocks commits from sessions without `/code-review` or `/verify`; after two blocks in a session the next commit goes through so Claude doesn't get stuck.\n8. Flaky tests: Claude may not skip them, add sleeps, or retry until green. If it cannot find the root cause it deletes the test and writes down why.\n\n**3. Tests worth having.** End-to-end tests describe real user flows and fail with a screenshot and a failed step instead of `Timeout after 30s`. Property tests (fast-check, Hypothesis, proptest) generate thousands of inputs against round-trip, invariant, idempotency and equivalence properties, edge cases not written with the agent's own bias. Differential tests run the old and new system on random inputs or sampled production traffic and diff the outputs.\n\n**4. Measuring the checker.** The evals post names three grader types: code-based, model-based, human. It grades the transcript (what the agent did) and the outcome (the final state: does the reservation exist in the database). pass@k is the chance of at least one success in k tries; pass^k is the chance all k succeed. At 75% per trial, pass^3 is (0.75)³ ≈ 42%. A 0% pass@100 usually means a broken task, not an incapable agent: Opus 4.5 scored 42% on CORE-Bench until grading bugs were fixed, then 95%.",
+    "zh": "**1. Claude Code 允许你把检查放在哪里。** 文档按“谁来判断”把它们分开：\n\n| 机制 | 发生什么 | 谁判断 |\n|---|---|---|\n| 提示词：`run the auth tests and keep going until they pass` | Claude 去跑测试，自己判断何时满意 | Claude |\n| `/goal <condition>`（v2.1.139） | 每轮结束后由另一个模型对照条件检查对话；条件不满足，Claude 就继续干 | 另一个模型 |\n| `verify` 技能 / `/verify` | 构建并运行应用、查看结果，把成功的步骤记到 `.claude/skills/verify/SKILL.md`。从 v2.1.286 起，若存在名为 `verify` 的技能，Claude 会被要求在提交前运行它（纯文档或纯测试的提交除外） | Claude，按你的配方 |\n| `/code-review`（v2.1.147 由 `/simplify` 改名而来） | 在一个没见过你对话的全新子智能体中审查 diff | 独立上下文 |\n| `Stop` 钩子（hook） | 每当 Claude 想结束本轮时运行你的命令；退出码 2 会把 Claude 打回去继续干，stderr 作为理由 | harness |\n| CI、分支保护 | 在会话之外运行 | harness / 人 |\n\n在会话内部，只有 `Stop` 钩子是 Claude 绕不过去的。它的上限：连续 8 次续跑且中间没有任何工具调用，Claude Code 会忽略下一次拦截并结束本轮（可用 `CLAUDE_CODE_STOP_HOOK_BLOCK_CAP` 调高）。钩子输入里带 `stop_hook_active`，脚本可以据此避免无限拦截。`prompt` 或 `agent` 类型的钩子是让另一个模型判断，因此不是确定性的。\n\n**2. Claude Code 团队的流程**（2026-11-16 的文章）：\n\n1. 先跑便宜的检查：Claude 在开 PR 之前先跑测试、构建和 linter。\n2. 端到端跑一遍改动：Web 用 Claude in Chrome，移动端用 iOS 或 Android MCP，桌面用 computer use，后端在本地起服务。\n3. 修了 **三轮** 检查仍然失败，Claude 停下来叫人。\n4. 一份 **39 项的可靠性清单**。每项都有一个能从 diff 里读出来的触发条件、一个检查、以及背后的事故记录。Claude 只检查触发条件命中的项，通常 3 到 10 项。\n5. 只用一个审查者，用 `REVIEW.md` 调教它，而不是叠加多个审查者。每一轮都在前几轮的基础上继续，而不是从头再查一遍。\n6. Code Review 从基础分支读取 `REVIEW.md`，绝不从 PR 本身读。一次审查只对它审过的那个提交有效。\n7. 每个提交都标注它是怎么验证的，包括 `none`。提交闸门有 off / observe / enforce 三档，会拦下没跑过 `/code-review` 或 `/verify` 的会话的提交；同一会话被拦两次后，下一次放行，免得 Claude 卡死。\n8. 不稳定测试（flaky test）：Claude 不许跳过、不许加 sleep、不许重试到变绿。找不到根因就删掉测试并写明原因。\n\n**3. 值得投入的测试。** 端到端（E2E）测试描述真实用户流程，失败时给出截图和失败的步骤，而不是一句 `Timeout after 30s`。属性测试（property test，如 fast-check、Hypothesis、proptest）围绕往返编码、不变量、幂等性、等价性生成成千上万个输入，这些边界情况不带智能体自己的偏见。差分测试（differential test）用随机输入或抽样的生产流量同时跑新旧系统，比对输出。\n\n**4. 衡量检查本身。** evals 文章列出三类评分者（grader）：基于代码、基于模型、人工。它既评转录记录（transcript，智能体做了什么），也评结果（outcome，最终状态：数据库里到底有没有那条预订）。pass@k 是 k 次中至少成功一次的概率；pass^k 是 k 次全部成功的概率。单次 75% 时，pass^3 = (0.75)³ ≈ 42%。pass@100 为 0% 通常说明任务本身坏了，而不是智能体不行：Opus 4.5 在 CORE-Bench 上起初只有 42%，修掉评分 bug 后变成 95%。"
+  },
+  "why": {
+    "en": "Each piece of this design answers a failure Anthropic saw, and several pieces were removed once models stopped failing that way.\n\n**Early models declared done without checking.** In the long-running harness post (2025-11-26), a later agent would look around, see progress, and declare the whole project finished. It also marked features complete after unit tests or curl, without noticing they failed end to end. The fix was structure: an initializer wrote a feature list (over 200 features for a claude.ai clone), all marked failing, in JSON because the model was less likely to rewrite JSON than Markdown. Agents could only flip `passes`. Browser automation with screenshots caught bugs not visible in the code.\n\n**Judges grading their own work are lenient.** The harness-design post (2026-03-24) found agents confidently praise their own mediocre output. Separating the evaluator was more tractable than making the generator self-critical, though out of the box Claude was a poor QA agent that found real issues and then talked itself into approving. The full harness cost $200 over 6 hours against $9 for a 20-minute solo run, but in the solo run the game itself didn't work. The dynamic-workflows post (2026-06-02) names this self-preferential bias and answers it with verifiers in their own context.\n\n**Then the models changed.** With Opus 4.6 the per-sprint evaluator moved to one pass at the end: it is worth its cost only where the task sits beyond what the model does reliably alone. From Opus 5, Claude checks its own work unasked. The unhobbling post (2026-12-08) measured the leftover rituals: a double-check instruction added ~23% cost and a per-tool-call reviewer ~89%, with no accuracy gain.\n\nThe rejected alternative is more reviewers. The Claude Code team found a second, costlier reviewer often worse than tuning the first. What remains is a check on finished work, a judge outside the worker's context, and rules the change cannot edit.",
+    "zh": "这套设计的每一块都对应 Anthropic 实际见过的一种失败；也有几块在模型不再那样失败之后被拆掉了。\n\n**早期模型不检查就宣布完成。** 在长时运行 harness 的文章（2025-11-26）里，后来的智能体会四下看看、发现已有进展，就宣布整个项目完成；还会在只跑了单元测试或 curl 之后把功能标成完成，却没发现端到端是坏的。解决办法是加结构：初始化智能体先写一份功能清单（claude.ai 克隆项目里超过 200 项），全部标为 failing；用 JSON 而不是 Markdown，因为模型更不容易乱改 JSON。后续智能体只能改 `passes` 字段。带截图的浏览器自动化抓到了光看代码看不出的 bug。\n\n**给自己打分的裁判会手软。** harness 设计那篇（2026-03-24）发现，智能体会自信地夸奖自己平庸的产出。把评估者单独拆出来，比让生成者自我批判更容易做到；但开箱即用的 Claude 是个糟糕的 QA：发现了真问题，又说服自己“不算大事”然后放行。完整 harness 花了 6 小时、200 美元，单智能体 20 分钟、9 美元，但单智能体做出的游戏根本跑不起来。动态工作流那篇（2026-06-02）把这叫作自我偏好偏差（self-preferential bias），对策是让验证者在自己的上下文里工作。\n\n**后来模型变了。** 到 Opus 4.6，每个 sprint 一次的评估改成最后只做一次：只有任务超出模型独自能可靠完成的范围时，评估者才值回成本。从 Opus 5 开始，Claude 不用提醒也会自查。unhobbling 那篇（2026-12-08）测了残留的“仪式”：一句“再检查一遍”让成本增加约 23%，每次工具调用都审查让成本增加约 89%，准确率都没有提高。\n\n被否掉的方案是“加更多审查者”。Claude Code 团队发现，叠一个更贵的第二审查者，往往不如把第一个调好。剩下的是：对完成的工作做检查，裁判在干活者的上下文之外，规则不能被改动本身修改。"
+  },
+  "rule": {
+    "en": "Define done as a check that runs the real thing and lives where the change can't edit it; run it once on finished work, in a separate context, and delete any 'double-check' instructions.",
+    "zh": "把“完成”定义成一个真正把东西跑起来、且放在改动够不着的地方的检查；在工作完成后、在独立上下文里跑一次，并删掉所有“再检查一遍”之类的指令。"
+  },
+  "trap": {
+    "en": "The trap is a green check on the wrong bar. The build passes, the unit tests pass, Claude says done, and you read green as finished. But the check only proved it compiles. Nobody asked whether the page is good, whether the Chinese is complete, or whether the flow works in a browser.\n\nIt happens because the cheapest check to automate is the one that already exists, and a passing check feels like evidence. Unit tests pass while the feature is broken because neither the agent nor the test understands the whole task. Flaky tests make it worse: they train the agent to rerun instead of fix.\n\nInstead, write the check from what you would reject. If you would reject a shallow page, the check needs a word count and a screenshot. If you would reject a broken flow, it needs an end-to-end run. Then ask for evidence, the command and its output or the screenshot, not the sentence 'all tests pass'.",
+    "zh": "陷阱是：检查是绿的，但标准定错了。构建通过、单元测试通过、Claude 说完成了，你就把绿灯当成了完工。可这个检查只证明了“能编译”，没人问页面好不好、中文全不全、流程在浏览器里通不通。\n\n之所以会这样，是因为最便宜的自动化检查就是已经存在的那个，而一个通过的检查感觉上就像证据。功能坏着单元测试照样能过，因为智能体和测试都不理解完整的任务。不稳定测试让情况更糟：它会训练智能体去重跑，而不是去修。\n\n正确做法：从“你会因为什么打回”出发来写检查。你会打回一个内容很浅的页面，检查就要包含字数和截图；你会打回一个跑不通的流程，检查就要包含端到端运行。然后要证据：跑了什么命令、输出是什么、截图在哪，而不是一句“所有测试都通过了”。"
+  },
+  "analogy": {
+    "en": "A building inspection. The contractor (Claude) builds the house. The inspector (a separate verifier) is not on the contractor's payroll, so their judgment isn't bent by wanting the job to be done. They inspect by turning on taps and flipping breakers (running the change), not by reading the contractor's notes. The building code (REVIEW.md on the base branch) is written by the city, and the contractor cannot amend it mid-job. The inspector comes for a final inspection, not to stand over every nail (a per-tool-call reviewer). A job that fails inspection three times goes to the architect (a human).",
+    "zh": "就像房屋验收。承包商（Claude）盖房子。验收员（独立的验证者）不拿承包商的工资，所以判断不会因为“想早点完工”而走样。验收靠拧开水龙头、合上电闸（把改动跑起来），而不是读承包商的施工笔记。建筑规范（基础分支上的 REVIEW.md）由城市制定，承包商不能在施工中途改它。验收员来做的是竣工验收，而不是站在旁边盯每一颗钉子（每次工具调用都审查）。连续三次验收不过，就交给建筑师（人）处理。"
+  },
+  "analogyBreaks": {
+    "en": "A human inspector has independent training and liability. An LLM verifier shares much of the builder's training, so separation reduces leniency but doesn't remove it; it still needs tuning against your own judgment. And code checks cost almost nothing to rerun thousands of times, so unlike a house you can inspect on every commit.",
+    "zh": "人类验收员有独立的训练背景，还要承担责任。LLM 验证者和“施工方”的训练大量重合，分开只能减轻手软，不能消除，仍然需要按你自己的判断去调教。另外，代码检查重跑几千次几乎不花钱，所以和房子不同，你可以每次提交都验收。"
+  },
+  "timeline": [
+    {
+      "date": "2025-07-02", "ver": "1.0.41",
+      "en": "Two days after hooks shipped, Stop hook triggering is split into Stop and SubagentStop. A script can refuse to let Claude, or a subagent, end its turn: a definition of done the harness enforces.",
+      "zh": "钩子发布两天后，Stop 钩子拆分为 Stop 和 SubagentStop。脚本可以拒绝让 Claude 或子智能体结束本轮：这是由 harness 强制执行的“完成”定义。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2025-11-26", 
+      "en": "Effective harnesses post: agents declared the project done too early, so an initializer writes a JSON feature list (200+ items, all failing) and agents may only flip passes, verifying in a browser.",
+      "zh": "长时运行 harness 文章：智能体过早宣布项目完成，于是由初始化智能体写一份 JSON 功能清单（200 多项，全部 failing），后续智能体只能改 passes 字段，并在浏览器里验证。",
+      "src": "https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents"
+    },
+    {
+      "date": "2026-03-24", 
+      "en": "Harness design post: a separate evaluator with Playwright grades each sprint, because self-evaluation praises mediocre work. With Opus 4.6 it moves to one final pass.",
+      "zh": "harness 设计文章：用带 Playwright 的独立评估者给每个 sprint 打分，因为自评会夸奖平庸的产出。到 Opus 4.6 改为最后只评一次。",
+      "src": "https://www.anthropic.com/engineering/harness-design-long-running-apps"
+    },
+    {
+      "date": "2026-05-11", "ver": "2.1.139",
+      "en": "/goal added: set a completion condition and Claude keeps working across turns until a separate check says it is met.",
+      "zh": "新增 /goal：设定一个完成条件，Claude 会跨多轮持续工作，直到独立检查判定条件满足。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-05-21", "ver": "2.1.147",
+      "en": "/simplify renamed to /code-review, now reporting correctness bugs at a chosen effort level. Review becomes a bug-hunting check, not a cleanup pass.",
+      "zh": "/simplify 改名为 /code-review，按选定的 effort 等级报告正确性 bug。审查从“清理代码”变成“找 bug”的检查。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-06-02", 
+      "en": "Dynamic workflows post names self-preferential bias and agentic laziness, and offers adversarial verification: a separate agent checks each output against a rubric.",
+      "zh": "动态工作流文章点名自我偏好偏差和“智能体偷懒”（agentic laziness），给出对抗式验证：由另一个智能体按评分标准检查每份产出。",
+      "src": "https://claude.dev/blog/a-harness-for-every-task-dynamic-workflows-in-claude-code/"
+    },
+    {
+      "date": "2026-09-30", "ver": "2.1.286",
+      "en": "When a project or user skill named verify exists, Claude is told to run it right before committing, except for docs-only and tests-only commits.",
+      "zh": "若项目或用户技能中有名为 verify 的技能，Claude 会被要求在提交前运行它，纯文档和纯测试提交除外。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-10-01", "ver": "2.1.287",
+      "en": "You should know added: a built-in side agent watches the session and flags things you or Claude might miss. Verification moves into a parallel observer.",
+      "zh": "新增 You should know：一个内置的旁路智能体观察会话，提示你或 Claude 可能漏掉的事。验证多了一个并行的观察者。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-11-16", 
+      "en": "Claude Code team verification post: run the change, three rounds then a human, 39-item diff-triggered checklist, REVIEW.md read from the base branch, observe-then-enforce commit gates.",
+      "zh": "Claude Code 团队的验证文章：把改动跑起来、三轮后交给人、39 项按 diff 触发的清单、从基础分支读取 REVIEW.md、先观察后强制的提交闸门。",
+      "src": "https://claude.dev/blog/how-the-claude-code-team-thinks-about-verification/"
+    },
+    {
+      "date": "2026-12-08", 
+      "en": "Unhobbling post: verification rituals are now an anti-pattern. A double-check line costs ~23% more, a per-tool-call reviewer ~89%, with no accuracy gain.",
+      "zh": "unhobbling 文章：验证“仪式”如今是反模式。一句“再检查一遍”让成本增加约 23%，每次工具调用都审查增加约 89%，准确率没有提高。",
+      "src": "https://claude.dev/blog/unhobbling-agent-harnesses/"
+    }
+  ],
+  "doNow": [
+    {
+      "title": { "en": "Write a verify skill that checks your real bar", "zh": "写一个按你真实标准检查的 verify 技能" },
+      "body": {
+        "en": "Claude runs a skill named verify before committing. Make it check what you would actually reject, then run it once and read the evidence.",
+        "zh": "Claude 会在提交前运行名为 verify 的技能。让它检查你真正会打回的东西，然后跑一次，看证据。"
+      },
+      "code": "Create .claude/skills/verify/SKILL.md. It should start the dev server, open the home page and one concept page in English and Chinese at 390 px and 1300 px wide, save a screenshot of each, report any console errors, and fail if a page is missing a section. Run it once and show me the screenshots and the output.",
+      "codeZh": "创建 .claude/skills/verify/SKILL.md。它要启动开发服务器，分别以 390 px 和 1300 px 宽度打开首页和一个概念页的英文版与中文版，每个都截图，报告所有控制台错误，任一页面缺少板块就判定失败。先跑一次，把截图和输出给我看。"
+    },
+    {
+      "title": { "en": "Make the build check unskippable with a Stop hook", "zh": "用 Stop 钩子让检查无法跳过" },
+      "body": {
+        "en": "Add this to .claude/settings.json. Whenever Claude tries to finish, the build runs; on failure, exit code 2 sends the errors back to Claude and it keeps working.",
+        "zh": "把下面这段加到 .claude/settings.json。Claude 每次想结束时都会跑构建；失败时退出码 2 会把错误发回给 Claude，它会继续干。"
+      },
+      "code": "{\n  \"hooks\": {\n    \"Stop\": [\n      {\n        \"hooks\": [\n          { \"type\": \"command\", \"command\": \"npm run build 1>&2 || exit 2\" }\n        ]\n      }\n    ]\n  }\n}"
+    },
+    {
+      "title": { "en": "Give a long task a completion condition", "zh": "给长任务设一个完成条件" },
+      "body": {
+        "en": "For a long background run, /goal makes a separate check decide when you are done, so a progress summary with open items doesn't end the run.",
+        "zh": "对长时间的后台任务，/goal 让一个独立检查来决定是否完成，这样带着未完成项的进度总结不会让任务提前结束。"
+      },
+      "code": "/goal npm run build passes and every content/loop/*.json has all fields in both en and zh"
+    },
+    {
+      "title": { "en": "Review with a context that didn't write the code", "zh": "让没写代码的上下文来审查" },
+      "body": {
+        "en": "After a change, run a review in a fresh subagent. It hasn't seen the conversation, so it can't share Claude's reasons for thinking the change is fine.",
+        "zh": "改完之后，在全新的子智能体中做一次审查。它没看过对话，所以不会继承 Claude 认为“改得没问题”的理由。"
+      },
+      "code": "/code-review high"
+    },
+    {
+      "title": { "en": "Delete verification rituals", "zh": "删掉验证“仪式”" },
+      "body": {
+        "en": "Find instructions that ask Claude to re-check every step. On current models they add cost without accuracy. Keep the real checks, drop the rituals.",
+        "zh": "找出要求 Claude 每一步都复查的指令。在当前模型上它们只加成本、不加准确率。保留真正的检查，去掉仪式。"
+      },
+      "code": "Search CLAUDE.md, .claude/rules and ~/.claude/rules for instructions like double-check, verify every step, or review after every change. List each one and say whether to delete it or turn it into a real check (a test, a hook, or a verify skill).",
+      "codeZh": "在 CLAUDE.md、.claude/rules 和 ~/.claude/rules 中查找类似“再检查一遍”“每一步都验证”“每次改动后都审查”的指令。逐条列出，并说明应删除，还是改成真正的检查（测试、钩子或 verify 技能）。"
+    }
+  ],
+  "yours": {
+    "project": "aiimplementation",
+    "en": "The first build of this site passed its build check, and you still judged it shallow with a terrible UI. The check wasn't broken; it verified that it compiles, not that it meets your bar. The rebuild moves the bar into the check: screenshots of the home page and a concept page, in EN and ZH, at desktop and mobile widths, and your approval before anything is pushed. That is a human grader for a subjective outcome, as the evals post recommends.\n\nYour other repos already show the stronger pattern. palantirtutuor runs scripts/validate.mjs as `prebuild`: every content JSON is checked against a spec, and Chinese text much shorter than the English is flagged. npm runs `prebuild` before every build, so the check can't be skipped. ccdvp-quest re-verified its knowledge-map facts against the docs on 2026-11-27, and verified a listen-page fix at 390, 640 and 1300 px (scroll position stays 0): evidence, not a claim that it looks fixed.\n\nImprovement: give this repo the same gate. Add a `prebuild` validator that fails if any content/loop/*.json misses a field in either language or if the zh text is far shorter than the en. Your screenshot review then judges quality, not completeness.",
+    "zh": "这个网站的第一版通过了构建检查，你却认为它内容浅、界面很差。检查本身没坏，是标准定错了：它验证的是“能编译”，而不是“达到你的要求”。这次重建把标准放进了检查里：首页和一个概念页，英文和中文，桌面和移动端宽度，各截一张图，并且你批准之后才推送。这是用人工评分者来评一个主观结果，正是 evals 文章对“审美”类问题的建议。\n\n你的其他仓库已经有更强的做法。palantirtutuor 把 scripts/validate.mjs 作为 `prebuild` 运行：每个内容 JSON 都按规范校验，中文明显短于英文时会被标出来。npm 每次构建前都会先跑 `prebuild`，所以这个检查跳不过去。ccdvp-quest 在 2026-11-27 对照文档重新核实了知识地图里的事实，并在 390、640、1300 px 三个宽度下验证了 listen 页面的修复（滚动位置保持为 0）：这是证据，而不是一句“看起来修好了”。\n\n改进：给这个仓库加上同样的闸门。加一个 `prebuild` 校验脚本，只要 content/loop/*.json 中任一字段缺少某种语言，或中文明显短于英文，就让构建失败。这样你看截图时只需判断质量，不用再查是否齐全。"
+  },
+  "check": [
+    {
+      "q": { "en": "Why does Code Review read REVIEW.md from the base branch instead of from the pull request?", "zh": "为什么 Code Review 从基础分支读取 REVIEW.md，而不是从 PR 里读？" },
+      "a": { "en": "If the change could edit the rules that judge it, it could weaken them to pass, so the check would be broken. Keeping the rules on a branch the change can't modify keeps the judge independent of the thing judged.", "zh": "如果改动能修改评判它的规则，它就能把规则改松来通过，检查也就失效了。把规则放在改动改不到的分支上，裁判才独立于被评判的对象。" }
+    },
+    {
+      "q": { "en": "Your support agent succeeds 75% of the time per conversation. Should you report pass@3 or pass^3, and roughly what is each?", "zh": "你的客服智能体每次对话成功率为 75%。应该报告 pass@3 还是 pass^3？两者大约是多少？" },
+      "a": { "en": "Customers need it to work every time, so pass^3: (0.75)³ ≈ 42%. pass@3, at least one success in three tries, is about 98% (1 − 0.25³) and would hide the inconsistency.", "zh": "客户要求每次都成功，所以看 pass^3：(0.75)³ ≈ 42%。pass@3（三次中至少成功一次）约为 98%（1 − 0.25³），会掩盖不稳定。" }
+    },
+    {
+      "q": { "en": "An end-to-end test fails about one run in five for timing reasons. Why is that worse than having no test, for an agent?", "zh": "一个端到端测试因为时序问题大约每五次失败一次。对智能体来说，为什么这比没有测试还糟？" },
+      "a": { "en": "It teaches the agent that rerunning turns red into green, so it learns to retry instead of fixing real failures. The Claude Code team bans skips, sleeps and retries; if the root cause can't be found, the test is deleted with a written reason.", "zh": "它教会智能体“重跑就能变绿”，于是智能体学会了重试而不是修真正的失败。Claude Code 团队禁止跳过、加 sleep 和重试；找不到根因就删掉测试并写明原因。" }
+    }
+  ],
+  "sources": [
+    { "t": "How the Claude Code team thinks about verification (2026-11-16)", "u": "https://claude.dev/blog/how-the-claude-code-team-thinks-about-verification/", "k": "blog" },
+    { "t": "Effective harnesses for long-running agents (2025-11-26)", "u": "https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents", "k": "post" },
+    { "t": "Harness design for long-running apps (2026-03-24)", "u": "https://www.anthropic.com/engineering/harness-design-long-running-apps", "k": "post" },
+    { "t": "Demystifying evals for AI agents (2026-01-09)", "u": "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents", "k": "post" },
+    { "t": "A harness for every task: dynamic workflows in Claude Code (2026-06-02)", "u": "https://claude.dev/blog/a-harness-for-every-task-dynamic-workflows-in-claude-code/", "k": "blog" },
+    { "t": "Unhobbling agent harnesses (2026-12-08)", "u": "https://claude.dev/blog/unhobbling-agent-harnesses/", "k": "blog" },
+    { "t": "Best practices (docs)", "u": "https://code.claude.com/docs/en/best-practices", "k": "docs" },
+    { "t": "Hooks reference (docs)", "u": "https://code.claude.com/docs/en/hooks", "k": "docs" },
+    { "t": "Skills (docs)", "u": "https://code.claude.com/docs/en/skills", "k": "docs" },
+    { "t": "How Claude Code works (docs)", "u": "https://code.claude.com/docs/en/how-claude-code-works", "k": "docs" },
+    { "t": "Claude Code CHANGELOG", "u": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md", "k": "changelog" }
+  ],
+  "related": ["the-loop", "subagents", "permissions-hooks"]
+}

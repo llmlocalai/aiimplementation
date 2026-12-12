@@ -1,0 +1,296 @@
+{
+  "id": "the-loop",
+  "order": 1,
+  "title": {
+    "en": "The agent loop",
+    "zh": "智能体循环"
+  },
+  "hook": {
+    "en": "Claude never runs anything itself: it asks for a tool, the harness runs it, and the loop stops only when the model stops asking.",
+    "zh": "Claude 自己从不执行任何操作：它只请求工具，由 harness 去执行；只有模型不再请求时，循环才会停下。"
+  },
+  "readMinutes": 12,
+  "lastChecked": "2026-12-12",
+  "numbers": [
+    {
+      "value": "~89%",
+      "label": {
+        "en": "higher cost per task when a reviewer model checks every tool call, with no accuracy gain",
+        "zh": "让审查模型检查每一次工具调用后，单任务成本上升约 89%，准确率没有提升"
+      },
+      "src": "https://claude.dev/blog/unhobbling-agent-harnesses/"
+    },
+    {
+      "value": "80%+",
+      "label": {
+        "en": "of Claude Code's system prompt removed for Claude 5 models, with no measurable loss on coding evals",
+        "zh": "Claude Code 为 Claude 5 代模型删掉了 80% 以上的系统提示词，编码评测没有可测量的下降"
+      },
+      "src": "https://claude.dev/blog/the-new-rules-of-context-engineering-for-claude-5-generation-models/"
+    },
+    {
+      "value": "-60% / -90%",
+      "label": {
+        "en": "p50 / p95 time-to-first-token after Managed Agents moved the harness out of the container",
+        "zh": "Managed Agents 把 harness 移出容器后，首 token 延迟 p50 降约 60%，p95 降 90% 以上"
+      },
+      "src": "https://www.anthropic.com/engineering/managed-agents"
+    },
+    {
+      "value": "41%",
+      "label": {
+        "en": "of late-shift tickets resolved under a visible 6,000-token budget, vs 100% with 40,000 tokens",
+        "zh": "在可见的 6,000 token 预算下，班次末段工单只解决了 41%；预算 40,000 token 时为 100%"
+      },
+      "src": "https://claude.dev/blog/unhobbling-agent-harnesses/"
+    }
+  ],
+  "plain": {
+    "en": "When you type a request into Claude Code, the model does not open files or run commands. It can only produce text. What it can do is write, in a structured format, \"please run this tool with these inputs\". Claude Code, the program around the model, reads that request, runs the tool on your machine, and adds the result to the conversation. Then it sends the whole conversation to the model again. The model reads the new result and decides: another tool, or a final answer?\n\nThat cycle is the agent loop. The docs describe three phases that blend together: **gather context**, **take action**, **verify results**. \"Fix the failing tests\" might become: run the tests, read the error, search for the file, read it, edit it, run the tests again. Six tool calls, six trips around the loop, each step chosen only after seeing the previous result.\n\nTwo consequences matter in practice. First, a wrong guess is cheap: the next result exposes it, and the model corrects course on the next trip. Second, the loop ends when the model judges the work done, not when the work meets your standard. If the only check it has is \"the build passed\", that is where it stops. Whatever you give the loop as a finish line decides where it ends.",
+    "zh": "你在 Claude Code 里输入一个请求时，模型并不会去打开文件或运行命令。它只能输出文本。它能做的是用一种结构化格式写出：\"请用这些参数运行这个工具\"。Claude Code，也就是包在模型外面的那层程序，读到这个请求后在你的机器上执行工具，把结果追加到对话里，然后把整段对话再发给模型。模型读到新结果，再决定：继续调用工具，还是给出最终回答？\n\n这个循环就是智能体循环（agent loop）。官方文档把它描述为三个相互交织的阶段：**收集上下文**、**采取行动**、**验证结果**。\"修复失败的测试\"可能会变成：跑测试、读报错、搜索相关文件、读文件、修改、再跑测试。六次工具调用，绕循环六圈，每一步都是看到上一步结果之后才决定的。\n\n实践中有两个后果。第一，猜错的代价很低：下一个结果会暴露错误，模型在下一圈就能纠正。第二，循环在模型判断\"完成了\"时结束，而不是在工作达到你的标准时结束。如果它唯一能用的检查是\"构建通过\"，它就会停在那里。你给循环设定什么终点线，它就停在哪里。"
+  },
+  "inside": {
+    "en": "One turn, mechanically:\n\n1. **The request.** Every model call carries three things: the system prompt (Claude Code's product instructions plus context it adds on its own, such as your CLAUDE.md, the output style and commit attribution lines), the **tool definitions** (name, description and JSON input schema for each loaded tool), and the **full conversation so far**, including every earlier tool call and result. The model keeps nothing between calls. This payload is all it knows.\n2. **The response.** The model returns content blocks: thinking, text, and zero or more `tool_use` blocks, each with an id, a tool name and JSON input. If it wants to act, the response ends with stop reason `tool_use`.\n3. **Execution.** Claude Code, not the model, applies permissions (your mode from Shift+Tab, deny > ask > allow rules, `PreToolUse` hooks), runs the tool, and returns the output as a `tool_result` block with the matching id. Several independent calls in one response can run in parallel.\n4. **Repeat.** The harness appends the results and calls the model again with the longer conversation. It continues until the model answers with no tool call (stop reason `end_turn`), you press Esc, or a limit fires: `--max-turns` or `--max-budget-usd` in headless runs, `maxTurns` on a subagent.\n5. **Thinking between steps.** Since the Claude 4 models (May 2025), interleaved thinking lets the model reason after each tool result instead of planning everything up front. That replaced the old \"think\" tools and `<brainstorm>` tags harnesses used to add.\n\n**You are in the loop.** Esc cancels the running tool call and waits for you. A message typed while Claude works is queued and read as soon as the current tool calls finish, inside the same turn, so you can steer without restarting. Esc twice rewinds file edits to a checkpoint (remote effects such as deploys are not undone).\n\n**Where the loop stops is a decision you can contest.** Claude Code has grown several ways to extend or police the end of a turn:\n\n| Mechanism | Since | What it does |\n|---|---|---|\n| `Stop` hook | 1.0.38, 2025-06-30 (hooks) | Your command runs when Claude tries to finish. Exit code 2 sends it back, with your stderr as the reason. After 8 consecutive blocks with no tool call between them, Claude Code ends the turn anyway (raise with `CLAUDE_CODE_STOP_HOOK_BLOCK_CAP`). |\n| Background agents | 2.0.60, 2025-12-05 | The same loop runs in a separate context while you keep working. |\n| `/loop` | 2.1.71, 2026-03-06 | Re-runs a prompt on an interval, e.g. `/loop 5m check the deploy`. |\n| Monitor tool | 2.1.98, 2026-04-09 | Streams events from a background script, so the loop reacts to output instead of sleeping and polling. |\n| `/goal` | 2.1.139, 2026-05-11 | A completion condition that a separate model checks against the conversation after every turn. Claude keeps working across turns until it is met. |\n| Dynamic workflows | 2.1.154, 2026-05-28 | Claude writes a JavaScript script that coordinates tens to hundreds of subagents. The script holds the loop and intermediate results; Claude's context holds only the answer. Capped at 1,000 `agent()` calls per run. |\n\n**Every trip costs tokens.** Each tool call, its result and any thinking are appended and re-sent on the next call. That is why long sessions fill the context window, why compaction exists, and why tool results larger than 50K characters are now saved to disk with a file reference instead of pasted in (2.1.51, 2026-02-23).",
+    "zh": "一轮（turn）的机械过程：\n\n1. **请求。** 每次调用模型都带三样东西：系统提示词（Claude Code 的产品指令，加上它自己追加的上下文，比如你的 CLAUDE.md、输出风格、提交署名行）、**工具定义**（每个已加载工具的名称、描述和 JSON 输入 schema），以及**到目前为止的完整对话**，包括之前每一次工具调用和结果。模型在两次调用之间什么都不保留，这份请求就是它知道的全部。\n2. **响应。** 模型返回若干内容块（content block）：thinking、文本，以及零个或多个 `tool_use` 块，每个块带 id、工具名和 JSON 参数。如果它要行动，响应会以停止原因 `tool_use` 结束。\n3. **执行。** 由 Claude Code 而不是模型来检查权限（Shift+Tab 选的权限模式、deny > ask > allow 的规则顺序、`PreToolUse` hook），执行工具，再把输出包成带相同 id 的 `tool_result` 块。同一响应里互不依赖的多个调用可以并行执行。\n4. **重复。** harness 追加结果，用更长的对话再次调用模型。直到模型不再调用工具（停止原因 `end_turn`）、你按下 Esc，或者触发限制：无头模式下的 `--max-turns`、`--max-budget-usd`，子智能体上的 `maxTurns`。\n5. **步骤之间的思考。** 从 Claude 4 系列（2025 年 5 月）起，交错思考（interleaved thinking）让模型在每个工具结果之后推理，而不必一开始就把计划全部想好。以前 harness 额外加的\"think\"工具和 `<brainstorm>` 标签因此不再需要。\n\n**你也在循环里。** Esc 会取消正在运行的工具调用并等你指示。Claude 工作时你输入的消息会进入队列，在当前工具调用结束后、同一轮之内被读取，所以不用重来就能纠偏。连按两次 Esc 可把文件修改回退到检查点（部署等远程副作用不会被撤销）。\n\n**循环在哪里停，是一个可以被质疑的决定。** Claude Code 陆续加入了几种延长或监督\"本轮结束\"的机制：\n\n| 机制 | 引入版本 | 作用 |\n|---|---|---|\n| `Stop` hook | 1.0.38，2025-06-30（hooks 发布） | Claude 想结束时运行你的命令。退出码 2 会把它送回去继续干，stderr 作为原因。连续拦截 8 次且中间没有工具调用时，Claude Code 仍会结束本轮（可用 `CLAUDE_CODE_STOP_HOOK_BLOCK_CAP` 调高）。 |\n| 后台智能体 | 2.0.60，2025-12-05 | 同样的循环在独立上下文里运行，你可以继续做别的。 |\n| `/loop` | 2.1.71，2026-03-06 | 按间隔重复运行一个提示词，例如 `/loop 5m check the deploy`。 |\n| Monitor 工具 | 2.1.98，2026-04-09 | 从后台脚本流式接收事件，循环对输出作出反应，而不是睡眠轮询。 |\n| `/goal` | 2.1.139，2026-05-11 | 一个完成条件，每轮结束后由另一个模型对照对话检查。条件未满足，Claude 就跨轮继续工作。 |\n| 动态工作流（dynamic workflows） | 2.1.154，2026-05-28 | Claude 写一个 JavaScript 脚本来协调几十到上百个子智能体。脚本持有循环和中间结果，Claude 的上下文只保留最终答案。每次运行最多 1,000 次 `agent()` 调用。 |\n\n**每绕一圈都花 token。** 每次工具调用、结果和思考都会被追加，并在下一次调用时重新发送。这就是长会话会填满上下文窗口（context window）、需要压缩（compaction）的原因，也是现在超过 50K 字符的工具结果会存到磁盘、只给模型一个文件引用的原因（2.1.51，2026-02-23）。"
+  },
+  "why": {
+    "en": "Anthropic's guide *Building effective agents* (2024-12-19) separates **workflows**, where LLMs and tools are orchestrated through predefined code paths, from **agents**, where the LLM dynamically directs its own process and tool use. It recommends \"the simplest solution possible\" and warns that agentic systems trade latency and cost for task performance. Coding is where that trade pays: you cannot know in advance which files a bug touches, so a fixed path breaks, while a loop that gets \"ground truth\" from the environment at each step can adapt. The same guide says to add stopping conditions such as a maximum number of iterations. That is what `--max-turns` is.\n\nThe rejected alternative is a harness that encodes the plan. Early harnesses did this because early models needed it. Claude Sonnet 4.5 wrapped up tasks prematurely as its context limit approached (\"context anxiety\"), so Anthropic added context resets. On Opus 4.5 the behaviour was gone and the resets \"had become dead weight\" (*Managed Agents*, 2026-04-08). That post's answer was to keep the harness thin and stateless and treat everything else as a tool, `execute(name, input) → string`. Containers start only when a tool call needs one, which cut p50 time-to-first-token by about 60% and p95 by over 90%.\n\n*Unhobbling agent harnesses* (2026-12-08) measured what leftover structure costs on a support-desk benchmark: a reviewer checking every tool call, about +89% cost per ticket and no accuracy gain; a \"look it up again\" verification ritual, +23%; mandatory delegation to a specialist, +55%. Claude Code removed over 80% of its own system prompt for Claude 5 models with no measurable loss.\n\nThe resulting design: a fixed, simple loop; judgement in the model; and harness structure kept only where it enforces a boundary (permissions, hooks) or checks the finished result (`/goal`, a Stop hook).",
+    "zh": "Anthropic 的指南《Building effective agents》（2024-12-19）区分了**工作流（workflow）**：LLM 和工具按预先写好的代码路径编排；以及**智能体（agent）**：LLM 自己动态决定流程和工具使用。它建议\"尽可能用最简单的方案\"，并提醒智能体系统是用延迟和成本换任务表现。编码正是这笔交易划算的地方：你无法事先知道一个 bug 牵涉哪些文件，固定路径会失效；而每一步都从环境拿到\"真实反馈（ground truth）\"的循环可以随时调整。同一篇指南还建议加上停止条件，比如最大迭代次数，`--max-turns` 就是这个。\n\n被放弃的另一种做法，是把计划写死在 harness 里。早期 harness 这么做，是因为早期模型需要。Claude Sonnet 4.5 在接近上下文上限时会过早收尾（\"上下文焦虑\"，context anxiety），于是 Anthropic 在 harness 里加了上下文重置。换到 Opus 4.5 后这种行为消失了，重置\"成了累赘\"（《Managed Agents》，2026-04-08）。那篇文章的解法是让 harness 保持精简、无状态，其余一切都当作工具：`execute(name, input) → string`。容器只在某次工具调用需要时才启动，首 token 延迟 p50 降了约 60%，p95 降了 90% 以上。\n\n《Unhobbling agent harnesses》（2026-12-08）在一个客服工单基准上测量了多余结构的代价：每次工具调用都让审查模型检查，单工单成本约 +89%，准确率不变；\"退款后再查一遍订单\"的验证仪式，+23%；强制把查证交给专门的子智能体，+55%。Claude Code 自己为 Claude 5 代模型删掉了 80% 以上的系统提示词，没有可测量的损失。\n\n由此得到的设计是：循环固定且简单；判断交给模型；harness 只保留两类结构，一类守边界（权限、hooks），一类检查最终结果（`/goal`、Stop hook）。"
+  },
+  "rule": {
+    "en": "Give the loop a finish line you would accept as proof, and let Claude choose the path. Add structure only where it enforces a boundary or checks the finished result.",
+    "zh": "给循环一条你愿意当作证据接受的终点线，路径交给 Claude 自己选。只在需要守住边界或检查最终结果的地方加结构。"
+  },
+  "trap": {
+    "en": "The common mistake is reading \"done\" as \"correct\". Claude ends a turn when it judges the task complete, and it judges against what it can see: your request plus whatever checks it ran. Ask it to \"build the site\" and a passing `next build` is a natural finish line, even if the pages are thin and the layout breaks on a phone. It looks like a confident summary with green checks and nothing you can ship.\n\nIt happens because the loop has no access to your taste. It cannot fail a check that does not exist. The opposite reflex, adding \"double-check everything\" or a reviewer after every step, cost 23% to 89% more per task in Anthropic's measurements without improving results.\n\nInstead, state the completion condition as evidence: \"screenshots at 1440px and 390px for every page, each concept page has a worked example and dated sources, build passes\". Put it in the prompt or in `/goal` so the loop keeps going until that evidence exists.",
+    "zh": "最常见的错误是把\"完成\"当成\"正确\"。Claude 在判断任务完成时结束本轮，而它的判断依据只有它能看到的东西：你的请求，加上它跑过的检查。让它\"把网站做出来\"，`next build` 通过就是一个很自然的终点，哪怕页面内容单薄、手机上布局错乱。表现出来就是一段很自信的总结，满屏绿勾，却没有能上线的东西。\n\n原因是循环接触不到你的品味。不存在的检查，它不可能不通过。反过来的本能做法，加一句\"所有东西都再检查一遍\"或者每一步后加审查，在 Anthropic 的测量里让单任务成本增加 23% 到 89%，结果并没有变好。\n\n正确做法：把完成条件写成证据，比如\"每个页面都有 1440px 和 390px 的截图，每个概念页都有实例和带日期的来源，构建通过\"。写进提示词或 `/goal`，循环就会一直跑到这些证据出现为止。"
+  },
+  "analogy": {
+    "en": "A head chef and a kitchen runner. The chef (the model) never leaves the pass. She calls an order: \"fetch the stock from the walk-in\", \"taste the sauce and tell me the salt\". The runner (the harness) goes, does it, and comes back with exactly what he found (the tool result). The chef picks the next order based on that answer. House rules posted on the wall say what the runner may touch and when the kitchen closes (permissions, hooks, limits). Service ends when the chef says \"plate it\", and that call is only as good as the standard she was given for the dish.",
+    "zh": "主厨和跑菜员。主厨（模型）从不离开出菜口。她下指令：\"去冷库拿高汤\"\"尝一下酱汁，告诉我咸淡\"。跑菜员（harness）去做，回来把看到的东西原样报告（工具结果）。主厨根据这个回答决定下一条指令。墙上贴着店规：跑菜员能碰什么、厨房几点打烊（权限、hooks、限制）。主厨说\"装盘\"时这道菜就算完成，而这句话靠不靠谱，取决于她拿到的出品标准。"
+  },
+  "analogyBreaks": {
+    "en": "A real chef remembers the last hour. The model remembers nothing between calls: the runner reads the whole order history back every time, so the history itself costs money and space. And this runner never refuses on his own judgement; refusals come only from the rules and permission mode you configured.",
+    "zh": "真正的主厨记得过去一小时发生了什么。模型在两次调用之间什么都不记得：跑菜员每次都要把全部历史重新念一遍，所以历史本身就占钱占空间。而且这个跑菜员从不凭自己的判断拒绝，拒绝只来自你配置的规则和权限模式。"
+  },
+  "timeline": [
+    {
+      "date": "2024-12-19",
+      "en": "*Building effective agents* defines workflows vs agents and recommends the simplest solution that works. It set the vocabulary: Claude Code is an agent, not a workflow.",
+      "zh": "《Building effective agents》区分工作流与智能体，建议用能解决问题的最简单方案。它定下了术语：Claude Code 是智能体，不是工作流。",
+      "src": "https://www.anthropic.com/engineering/building-effective-agents"
+    },
+    {
+      "date": "2025-05-22",
+      "ver": "1.0.1",
+      "en": "Claude 4 week: Claude Code adds `DISABLE_INTERLEAVED_THINKING` to opt out of interleaved thinking. The model now reasons between tool calls, so \"think\" scaffolds become unnecessary.",
+      "zh": "Claude 4 发布周：Claude Code 加入 `DISABLE_INTERLEAVED_THINKING`，用于关闭交错思考。模型能在工具调用之间推理，\"think\"类脚手架不再必要。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2025-06-30",
+      "ver": "1.0.38",
+      "en": "Hooks released, including `Stop`. For the first time you can refuse the end of a turn with your own script instead of hoping the model checks.",
+      "zh": "hooks 发布，其中包括 `Stop`。第一次可以用自己的脚本拒绝\"本轮结束\"，而不是指望模型自己检查。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2025-12-05",
+      "ver": "2.0.60",
+      "en": "Background agents: loops run in their own context while you keep working. The loop stops being something you must watch.",
+      "zh": "后台智能体：循环在自己的上下文中运行，你可以继续工作。循环不再需要你一直盯着。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-03-06",
+      "ver": "2.1.71",
+      "en": "`/loop` re-runs a prompt on an interval. The loop can now span time, not just one task.",
+      "zh": "`/loop` 按间隔重复运行提示词。循环可以跨越时间，而不只是一个任务。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-04-08",
+      "en": "*Managed Agents* post: context resets added for Sonnet 4.5's \"context anxiety\" were dead weight on Opus 4.5. Thin, stateless harness; p50 TTFT down ~60%, p95 down >90%.",
+      "zh": "《Managed Agents》文章：为 Sonnet 4.5 的\"上下文焦虑\"加的上下文重置，在 Opus 4.5 上成了累赘。harness 变薄、无状态后，首 token 延迟 p50 降约 60%，p95 降超过 90%。",
+      "src": "https://www.anthropic.com/engineering/managed-agents"
+    },
+    {
+      "date": "2026-05-11",
+      "ver": "2.1.139",
+      "en": "`/goal`: a completion condition checked by a separate model after every turn. The finish line becomes explicit and enforced.",
+      "zh": "`/goal`：每轮之后由另一个模型检查的完成条件。终点线变得明确且有人把关。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-05-28",
+      "ver": "2.1.154",
+      "en": "Dynamic workflows: Claude writes the orchestration script itself and runs tens to hundreds of agents. The agent builds its own workflow when the task needs one.",
+      "zh": "动态工作流：Claude 自己编写编排脚本，运行几十到上百个智能体。任务需要工作流时，由智能体自己搭。",
+      "src": "https://claude.dev/blog/a-harness-for-every-task-dynamic-workflows-in-claude-code/"
+    },
+    {
+      "date": "2026-07-24",
+      "en": "Over 80% of Claude Code's system prompt removed for Claude 5 models with no measurable loss. Fixed rules give way to judgement inside the loop.",
+      "zh": "Claude Code 为 Claude 5 代模型删去 80% 以上系统提示词，无可测量损失。固定规则让位于循环里的判断。",
+      "src": "https://claude.dev/blog/the-new-rules-of-context-engineering-for-claude-5-generation-models/"
+    },
+    {
+      "date": "2026-12-08",
+      "en": "*Unhobbling agent harnesses* prices leftover structure: per-call reviewer +89%, verification ritual +23%, forced delegation +55%. Adds `/doctor prompt-audit` to find it.",
+      "zh": "《Unhobbling agent harnesses》给多余结构标价：逐次调用审查 +89%，验证仪式 +23%，强制委派 +55%。并提供 `/doctor prompt-audit` 来找出它们。",
+      "src": "https://claude.dev/blog/unhobbling-agent-harnesses/"
+    }
+  ],
+  "doNow": [
+    {
+      "title": {
+        "en": "Watch a loop hit a stop condition",
+        "zh": "观察循环撞上停止条件"
+      },
+      "body": {
+        "en": "Run a headless task with a turn cap. When it ends, ask whether it stopped on `end_turn` or on the cap. This makes \"the loop stops on a condition\" concrete.",
+        "zh": "用无头模式跑一个带轮数上限的任务。结束后看它是因为 `end_turn` 停的，还是因为上限停的。这会让\"循环按条件停止\"变得具体。"
+      },
+      "code": "claude -p \"run the test suite and fix the first failing test\" --max-turns 5"
+    },
+    {
+      "title": {
+        "en": "State the finish line as evidence with /goal",
+        "zh": "用 /goal 把终点线写成证据"
+      },
+      "body": {
+        "en": "Replace \"build the page\" with a condition a separate model can check after every turn. Name the evidence you would accept.",
+        "zh": "把\"把页面做出来\"换成一个每轮之后能由另一个模型检查的条件。写明你愿意接受的证据。"
+      },
+      "code": "/goal every page under content/loop renders without errors, screenshots at 1440px and 390px are saved in shots/, and npm run build passes"
+    },
+    {
+      "title": {
+        "en": "Enforce the check with a Stop hook",
+        "zh": "用 Stop hook 强制执行检查"
+      },
+      "body": {
+        "en": "A goal is judged by a model; a hook is enforced by the harness. Exit code 2 blocks the stop and sends stderr back to Claude. Put this in `.claude/settings.json`.",
+        "zh": "goal 由模型判断，hook 由 harness 强制执行。退出码 2 会阻止结束，并把 stderr 发回给 Claude。写进 `.claude/settings.json`。"
+      },
+      "code": "{\n  \"hooks\": {\n    \"Stop\": [\n      { \"hooks\": [ { \"type\": \"command\", \"command\": \"npm run build 1>&2 || exit 2\" } ] }\n    ]\n  }\n}"
+    },
+    {
+      "title": {
+        "en": "Steer mid-turn instead of restarting",
+        "zh": "在本轮中途纠偏，而不是重来"
+      },
+      "body": {
+        "en": "While Claude is working, type a correction and press Enter. It is read as soon as the current tool calls finish. Use it to make Claude confirm it is observing the right thing.",
+        "zh": "Claude 工作时直接输入纠正并回车。当前工具调用结束后它就会被读取。用它让 Claude 先确认自己观察的是正确的对象。"
+      },
+      "code": "Before you debug further: confirm the dev server you are looking at is the one you just started. Show me its PID, port and start time, and restart it if it is older than your last edit.",
+      "codeZh": "继续调试之前：先确认你正在看的开发服务器就是你刚启动的那个。告诉我它的 PID、端口和启动时间；如果它比你最后一次修改还早，就重启它。"
+    },
+    {
+      "title": {
+        "en": "Audit your instructions for stale structure",
+        "zh": "审查指令里过时的结构"
+      },
+      "body": {
+        "en": "Rules written for older models (\"always double-check\", \"IMPORTANT\") now add cost. This command from the unhobbling post audits your CLAUDE.md and skills.",
+        "zh": "为旧模型写的规则（\"一定要再检查一遍\"\"IMPORTANT\"）现在只会增加成本。这个来自 unhobbling 文章的命令会审查你的 CLAUDE.md 和 skills。"
+      },
+      "code": "/doctor prompt-audit"
+    }
+  ],
+  "yours": {
+    "project": "aiimplementation",
+    "en": "Your first build of this site was a clean run of the loop. Claude wrote the pages, ran `next build`, saw it pass, and ended the turn. By its finish line it was done. By yours it was shallow and the UI was poor. Nothing malfunctioned: the loop stops on the completion condition it is given, and \"build passes\" was the only one it had. Your bar, depth and a usable layout, never entered the loop as something checkable.\n\nThe journal holds a second loop lesson. After a date-format fix the page still looked wrong, because an old dev server was still serving the previous build. Every observation after that was about the wrong thing. Before debugging further, confirm you are observing the new thing: the port, the process, the start time.\n\nThe improvement: state the finish line as evidence you would accept, for example `/goal every concept page has screenshots at 1440px and 390px, passes the depth rubric (mechanism, numbers, dates, a trap), and next build passes`. Then the loop runs to your bar, not the compiler's.",
+    "zh": "这个网站的第一版，是一次很标准的循环：Claude 写好页面，跑了 `next build`，看到通过，结束本轮。按它的终点线，任务完成了；按你的标准，内容单薄、界面很差。没有任何东西出故障：循环按它拿到的完成条件停下，而\"构建通过\"是它唯一的条件。你的标准，也就是深度和可用的布局，从来没有以可检查的形式进入循环。\n\n开发日志里还有第二个循环教训。修完日期格式后页面看起来还是不对，原因是一个旧的开发服务器还在提供上一次的构建。之后的每一次观察都在看错的东西。继续调试之前，先确认你看到的是新东西：端口、进程、启动时间。\n\n改进办法：把终点线写成你愿意接受的证据，例如 `/goal every concept page has screenshots at 1440px and 390px, passes the depth rubric (mechanism, numbers, dates, a trap), and next build passes`。这样循环会跑到你的标准，而不是编译器的标准。"
+  },
+  "check": [
+    {
+      "q": {
+        "en": "Claude reports a bug fixed but never ran anything after its edit. Which phase of the loop was skipped, and what would make it happen next time?",
+        "zh": "Claude 说 bug 修好了，但改完之后什么都没运行。循环跳过了哪个阶段？怎样让它下次一定发生？"
+      },
+      "a": {
+        "en": "Verify: the model ended the turn before getting ground truth from a tool result. Give it a pass/fail check to run (a test command in CLAUDE.md, a `/goal`, or a Stop hook that exits 2 on failure).",
+        "zh": "跳过了验证：模型在拿到工具结果这一真实反馈之前就结束了本轮。给它一个能返回通过/失败的检查（CLAUDE.md 里的测试命令、`/goal`，或失败时以退出码 2 退出的 Stop hook）。"
+      }
+    },
+    {
+      "q": {
+        "en": "Why is a wrong guess at step 3 of a 10-step task usually cheap in an agent loop, but expensive in a fixed workflow?",
+        "zh": "为什么在 10 步任务的第 3 步猜错，在智能体循环里通常代价很低，在固定工作流里却很贵？"
+      },
+      "a": {
+        "en": "In the loop, each next step is chosen after reading the previous result, so the error shows up in the next tool result and gets corrected. A fixed workflow runs its predefined path regardless, so the error carries to the end.",
+        "zh": "在循环里，每一步都是读完上一步结果后才选的，错误会在下一个工具结果中暴露并被纠正。固定工作流不管结果如何都按预设路径走，错误会一直带到最后。"
+      }
+    },
+    {
+      "q": {
+        "en": "You add \"review your work after every tool call\" to CLAUDE.md for a current model. What does the evidence predict, and what should you do instead?",
+        "zh": "你为当前模型在 CLAUDE.md 里加了\"每次工具调用后都审查一遍\"。证据预示会怎样？应该怎么做？"
+      },
+      "a": {
+        "en": "More cost and no gain: on Anthropic's support-desk benchmark a per-call reviewer raised cost per ticket about 89% with no accuracy improvement. Check the finished result against clear criteria once, with `/goal` or a Stop hook.",
+        "zh": "成本更高、没有收益：在 Anthropic 的客服基准上，逐次调用审查让单工单成本上升约 89%，准确率没有提升。应该用 `/goal` 或 Stop hook，按清晰标准对最终结果检查一次。"
+      }
+    }
+  ],
+  "sources": [
+    {
+      "t": "How Claude Code works (docs)",
+      "u": "https://code.claude.com/docs/en/how-claude-code-works",
+      "k": "docs"
+    },
+    {
+      "t": "Best practices (docs)",
+      "u": "https://code.claude.com/docs/en/best-practices",
+      "k": "docs"
+    },
+    {
+      "t": "Hooks reference (docs)",
+      "u": "https://code.claude.com/docs/en/hooks",
+      "k": "docs"
+    },
+    {
+      "t": "Dynamic workflows (docs)",
+      "u": "https://code.claude.com/docs/en/workflows",
+      "k": "docs"
+    },
+    {
+      "t": "Building effective agents (2024-12-19)",
+      "u": "https://www.anthropic.com/engineering/building-effective-agents",
+      "k": "post"
+    },
+    {
+      "t": "Scaling Managed Agents with stable interfaces (2026-04-08)",
+      "u": "https://www.anthropic.com/engineering/managed-agents",
+      "k": "post"
+    },
+    {
+      "t": "A harness for every task: dynamic workflows in Claude Code (2026-06-02)",
+      "u": "https://claude.dev/blog/a-harness-for-every-task-dynamic-workflows-in-claude-code/",
+      "k": "blog"
+    },
+    {
+      "t": "The new rules of context engineering for Claude 5 generation models (2026-07-24)",
+      "u": "https://claude.dev/blog/the-new-rules-of-context-engineering-for-claude-5-generation-models/",
+      "k": "blog"
+    },
+    {
+      "t": "Unhobbling agent harnesses (2026-12-08)",
+      "u": "https://claude.dev/blog/unhobbling-agent-harnesses/",
+      "k": "blog"
+    },
+    {
+      "t": "Claude Code CHANGELOG",
+      "u": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md",
+      "k": "changelog"
+    }
+  ],
+  "related": [
+    "tool-calls",
+    "context-window",
+    "verification"
+  ]
+}

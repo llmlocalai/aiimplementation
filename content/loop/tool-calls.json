@@ -1,0 +1,285 @@
+{
+  "id": "tool-calls",
+  "order": 2,
+  "title": {
+    "en": "Tool calls",
+    "zh": "工具调用"
+  },
+  "hook": {
+    "en": "Every tool is two things: text the model reads on every request, and code the harness runs. Both cost tokens, so design both.",
+    "zh": "每个工具都是两样东西：模型每次请求都要读的文本，以及 harness 执行的代码。两者都花 token，所以两者都要设计。"
+  },
+  "readMinutes": 12,
+  "lastChecked": "2026-12-12",
+  "numbers": [
+    {
+      "value": "98.7%",
+      "label": {
+        "en": "fewer tokens (150,000 to 2,000) when MCP tools are presented as code files the agent reads on demand",
+        "zh": "把 MCP 工具呈现为按需读取的代码文件后，token 从 150,000 降到 2,000，减少 98.7%"
+      },
+      "src": "https://www.anthropic.com/engineering/code-execution-with-mcp"
+    },
+    {
+      "value": "134K",
+      "label": {
+        "en": "tokens of tool definitions Anthropic saw in one setup before optimization, before any work began",
+        "zh": "Anthropic 在优化前见过的一个配置里，工具定义在开始干活前就占了 134K token"
+      },
+      "src": "https://www.anthropic.com/engineering/advanced-tool-use"
+    },
+    {
+      "value": "85%",
+      "label": {
+        "en": "less context with on-demand tool search; Opus 4 MCP-eval accuracy rose from 49% to 74%",
+        "zh": "按需工具搜索减少 85% 上下文占用；Opus 4 在 MCP 评测上的准确率从 49% 升到 74%"
+      },
+      "src": "https://www.anthropic.com/engineering/advanced-tool-use"
+    },
+    {
+      "value": "10%",
+      "label": {
+        "en": "of the context window: above this, Claude Code defers MCP tool definitions and finds them by search (2.1.7)",
+        "zh": "MCP 工具描述超过上下文窗口的 10% 时，Claude Code 会延迟加载并通过搜索查找（2.1.7）"
+      },
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    }
+  ],
+  "plain": {
+    "en": "Claude cannot touch your machine. A tool is how it asks something else to. Each tool is described to the model in plain text: a name like `Read`, a description of what it does and when to use it, and a JSON schema for its inputs. When Claude wants a file, it writes a small structured request, a `tool_use` block that says, in effect, \"Read, file_path: src/app.ts\". Claude Code sees the request, checks that it is allowed, reads the file, and hands the contents back as a `tool_result`. Claude reads the result and decides what to ask for next.\n\nThree things follow. First, **tools are text before they are code**. Every definition sits in the model's context and costs tokens on every request, and the description is the only manual Claude gets. A vague description produces wrong calls the way a vague prompt produces wrong answers. Second, **a failed tool is not a crash**. The error comes back as a result like any other; Claude reads it and tries something else. Third, **the tool set defines what is possible**, but general tools combine in ways no tool author planned. A shell can run `git`, `gh`, a test suite or a deploy script. Claude Code's built-in tools fall into five categories: file operations, search, execution, web, and code intelligence.",
+    "zh": "Claude 碰不到你的机器。工具（tool）就是它请别的程序代劳的方式。每个工具都以纯文本描述给模型：一个名字，比如 `Read`；一段描述，说明它做什么、什么时候用；以及一个输入参数的 JSON schema。Claude 想读文件时，会写出一个小小的结构化请求，即 `tool_use` 块，大意是\"Read，file_path: src/app.ts\"。Claude Code 看到请求，检查是否允许，读取文件，再把内容作为 `tool_result` 交回。Claude 读完结果，再决定下一步要什么。\n\n由此有三点。第一，**工具先是文本，然后才是代码**。每个定义都放在模型的上下文里，每次请求都要花 token，而描述是 Claude 拿到的唯一说明书。描述含糊，调用就会出错，就像提示词含糊答案就会出错一样。第二，**工具失败不等于崩溃**。错误和其他结果一样被返回，Claude 读到后会换个办法。第三，**工具集合决定了能做什么**，但通用工具能以工具作者没想到的方式组合。一个 shell 就能运行 `git`、`gh`、测试套件或部署脚本。Claude Code 的内置工具分为五类：文件操作、搜索、执行、网络、代码智能。"
+  },
+  "inside": {
+    "en": "**What a tool is on the wire.** A definition has three fields: `name`, `description` and `input_schema` (JSON Schema). Definitions are sent with every request, so they are part of the prompt and part of the prompt cache. MCP tools are named `mcp__<server>__<tool>`.\n\n**One call, step by step:**\n\n1. The model emits a `tool_use` block with an id, a tool name and JSON input. It can emit several in one response; independent calls run in parallel. Since 2.1.72 (2026-03-09) a failed Read, WebFetch or Glob no longer cancels its siblings; only Bash errors cascade.\n2. The harness checks the call. Permission rules are evaluated deny, then ask, then allow, and the first match wins; a narrower allow cannot carve an exception out of a broader deny. A `PreToolUse` hook that exits 2 blocks the call before rules are evaluated, but a hook's \"allow\" cannot override a deny rule.\n3. The harness executes: local code for built-ins, a request to an MCP server (stdio or HTTP) for MCP tools.\n4. The output returns as a `tool_result` with the same id. A failure is still a result, flagged as an error, and the model reads its text. \"date must be YYYY-MM-DD\" fixes the next call; a bare traceback may not.\n5. **Large outputs.** Since 2.1.2 (2026-01-08) large tool outputs are saved to disk and the model gets a file reference instead of a truncated blob, so it can read the part it needs. Since 2.1.51 the threshold is 50K characters (was 100K). An MCP tool can raise it to 500K with `_meta[\"anthropic/maxResultSizeChars\"]` (2.1.91).\n\n**The tool list is a budget.** Five common MCP servers (GitHub 35 tools at about 26K tokens, Slack about 21K, plus Sentry, Grafana, Splunk) cost about 55K tokens before the conversation starts. The most common failures with large sets are wrong tool selection and wrong parameters, especially between similar names. Five mechanisms push back:\n\n| Mechanism | Date | Effect |\n|---|---|---|\n| Code execution with MCP (pattern) | 2025-11-04 | Tools appear as files under `./servers/`; the agent lists and reads only what it needs, and filters data in code. 150,000 to 2,000 tokens. |\n| Tool Search Tool, `defer_loading: true` (API) | 2025-11-24 | Only the search tool (~500 tokens) plus 3-5 found tools (~3K) load: ~8.7K instead of ~77K. Does not break prompt caching, because deferred tools are not in the initial prompt. |\n| Programmatic tool calling (API) | 2025-11-24 | Claude writes code that calls tools; intermediate results stay out of context. Average 43,588 to 27,297 tokens (-37%). |\n| MCP tool search auto mode (2.1.7) | 2026-01-13 | MCP tool descriptions over 10% of the context window are deferred. Now the default: only tool names and server instructions load until Claude calls `ToolSearch`. |\n| Code Mode (2.1.323, experimental opt-in) | 2026-11-12 | Claude writes JavaScript to call its tools instead of emitting one `tool_use` block per call. |\n\nClaude Code applies deferral to its own tools too: the Task tools load through `ToolSearch` only when needed. And when a CLI exists, the docs note that `gh`, `aws` or `gcloud` are still more context-efficient than an MCP server, because a CLI adds no per-tool listing at all.",
+    "zh": "**工具在协议上长什么样。** 定义有三个字段：`name`、`description` 和 `input_schema`（JSON Schema）。定义随每次请求发送，所以它们既是提示词的一部分，也是提示缓存（prompt cache）的一部分。MCP 工具的命名格式是 `mcp__<server>__<tool>`。\n\n**一次调用的步骤：**\n\n1. 模型输出一个 `tool_use` 块，包含 id、工具名和 JSON 参数。一次响应可以输出多个，互不依赖的调用并行执行。从 2.1.72（2026-03-09）起，Read、WebFetch 或 Glob 失败不再取消同批的其他调用，只有 Bash 错误会连带取消。\n2. harness 检查调用。权限规则按 deny、ask、allow 的顺序评估，先匹配者生效；更窄的 allow 不能在更宽的 deny 上开口子。以退出码 2 退出的 `PreToolUse` hook 会在规则评估之前拦截调用，但 hook 返回的 \"allow\" 不能推翻 deny 规则。\n3. harness 执行：内置工具是本地代码，MCP 工具则是向 MCP 服务器（stdio 或 HTTP）发请求。\n4. 输出作为带相同 id 的 `tool_result` 返回。失败也是一个结果，只是标记为错误，模型会读它的文本。\"date must be YYYY-MM-DD\" 能让下一次调用改对，一段光秃秃的堆栈可能不行。\n5. **大输出。** 从 2.1.2（2026-01-08）起，大的工具输出会存到磁盘，模型拿到文件引用而不是被截断的内容，可以只读需要的部分。从 2.1.51 起阈值是 50K 字符（之前是 100K）。MCP 工具可以用 `_meta[\"anthropic/maxResultSizeChars\"]` 把它提高到 500K（2.1.91）。\n\n**工具列表本身就是预算。** 五个常见 MCP 服务器（GitHub 35 个工具约 26K token，Slack 约 21K，加上 Sentry、Grafana、Splunk），在对话开始前就要约 55K token。工具多时最常见的失败是选错工具和填错参数，名字相近时尤其如此。有五种机制来应对：\n\n| 机制 | 日期 | 效果 |\n|---|---|---|\n| 用代码执行调用 MCP（模式） | 2025-11-04 | 工具以文件形式放在 `./servers/` 下；智能体只列出、读取需要的那些，并在代码里过滤数据。150,000 降到 2,000 token。 |\n| Tool Search Tool，`defer_loading: true`（API） | 2025-11-24 | 只加载搜索工具（约 500 token）和搜到的 3-5 个工具（约 3K）：约 8.7K，而不是约 77K。不破坏提示缓存，因为延迟加载的工具不在初始提示里。 |\n| 程序化工具调用（API） | 2025-11-24 | Claude 写代码来调用工具，中间结果不进上下文。平均从 43,588 降到 27,297 token（-37%）。 |\n| MCP 工具搜索自动模式（2.1.7） | 2026-01-13 | MCP 工具描述超过上下文窗口 10% 时延迟加载。现在已是默认：在 Claude 调用 `ToolSearch` 之前，只加载工具名和服务器说明。 |\n| Code Mode（2.1.323，实验性、需手动开启） | 2026-11-12 | Claude 写 JavaScript 来调用工具，而不是每次调用输出一个 `tool_use` 块。 |\n\nClaude Code 对自己的工具也用延迟加载：Task 类工具只在需要时通过 `ToolSearch` 加载。另外，文档指出，有 CLI 可用时，`gh`、`aws`、`gcloud` 仍比 MCP 服务器更省上下文，因为 CLI 根本不需要逐个列出工具。"
+  },
+  "why": {
+    "en": "Two choices shape tool calls: the model proposes and the harness executes, and tool descriptions are treated as prompts.\n\nKeeping execution in the harness puts every action through one checkpoint the model cannot argue past: deny, ask, allow rules, the permission mode, hooks. It also means what comes back is the tool's output, not the model's belief. *Building effective agents* (2024-12-19) calls this the agent-computer interface (ACI) and says to invest as much in it as in a human interface. For SWE-bench, Anthropic spent more time optimizing tools than the overall prompt; requiring absolute file paths removed a whole class of mistakes after the agent changed directory.\n\n*Writing effective tools for agents* (2025-09-11) made this a method: build an eval of realistic multi-step tasks, run agents with your tools, read the transcripts, let Claude rewrite the tools. Its findings: namespace tools (`asana_search`, `jira_search`); return meaningful names instead of UUIDs, which reduced hallucinations; offer a `response_format` of concise or detailed (a Slack example: 72 vs 206 tokens); paginate and truncate with sensible defaults; make errors actionable. One fix was only a description edit: Claude kept appending \"2025\" to web-search queries.\n\nAs models improved, the advice reversed in places. In November 2025, tool use examples lifted accuracy on complex parameters from 72% to 90%. By July 2026, Anthropic found examples constrain Claude 5 models, and cut the TodoWrite description from about 9,100 characters to one sentence plus a status enum. The December 2026 unhobbling post prefers general tools (shell, SQL) to narrow ones, because a narrow tool's author decides in advance what it can do. In the Fermat's Last Theorem formalization a shared SQL database replaced a messaging tool; the lead agent designed its own tables, and the 1,000-agent team made 36,612 writes and 311,734 reads over 30 hours.",
+    "zh": "有两个设计选择决定了工具调用的样子：模型提出、harness 执行；工具描述被当作提示词来写。\n\n让 harness 负责执行，意味着每个动作都要经过一个模型无法说服的关卡：deny、ask、allow 规则，权限模式，hooks。这也意味着返回的是工具的真实输出，而不是模型以为的结果。《Building effective agents》（2024-12-19）把这称为智能体-计算机接口（ACI），建议在它上面投入和人机界面同样多的精力。做 SWE-bench 时，Anthropic 花在优化工具上的时间比优化整体提示词还多；把工具改成必须使用绝对路径后，智能体切换目录后的一整类错误就消失了。\n\n《Writing effective tools for agents》（2025-09-11）把这套做法变成方法论：用真实的多步任务建评测（eval），让智能体用你的工具跑，读对话记录，再让 Claude 改写工具。结论包括：给工具加命名空间（`asana_search`、`jira_search`）；返回有意义的名字而不是 UUID，这减少了幻觉；提供 `response_format` 让模型选简洁或详细（一个 Slack 例子：72 对 206 token）；用合理默认值做分页和截断；让错误信息可操作。有一个修复仅仅是改描述：Claude 总在网页搜索词后面加上\"2025\"。\n\n随着模型变强，有些建议反过来了。2025 年 11 月，工具使用示例让复杂参数的准确率从 72% 升到 90%。到 2026 年 7 月，Anthropic 发现示例会限制 Claude 5 代模型，于是把 TodoWrite 的描述从约 9,100 个字符删到一句话加一个状态枚举。2026 年 12 月的 unhobbling 文章更倾向通用工具（shell、SQL）而不是专用工具，因为专用工具能做什么，作者事先就定死了。在费马大定理的形式化工作中，一个共享 SQL 数据库取代了消息工具；主智能体自己设计了表结构，1,000 个智能体组成的团队在 30 小时内写入 36,612 次、读取 311,734 次。"
+  },
+  "rule": {
+    "en": "Treat every tool as a prompt with a price: prefer a few general tools with clear names, short descriptions and concise, actionable output, and keep the rest deferred until searched.",
+    "zh": "把每个工具都当作有价格的提示词：优先用少量通用工具，名字清楚、描述简短、输出简洁且可操作；其余的保持延迟加载，搜到再用。"
+  },
+  "trap": {
+    "en": "The trap is connecting every MCP server you might need and assuming more tools means more capability. It looks like a session that starts with a large share of context already used, Claude calling `notification-send-user` when you meant `notification-send-channel`, or one query result of thousands of rows filling the window in a single call.\n\nIt happens because tool definitions feel free: they are invisible in the chat. They are not free. Each one is prompt text, and overlapping tools force the model to choose between near-duplicates. Anthropic names wrong tool selection and incorrect parameters as the most common failures with large tool sets.\n\nInstead: leave MCP tool search on (the default) so definitions stay deferred; run `/mcp` and disable servers you are not using; prefer an installed CLI such as `gh` when one exists; and for tools you write, return filtered, named results with a concise mode, not raw dumps.",
+    "zh": "陷阱是：把可能用得上的 MCP 服务器全接上，以为工具越多能力越强。表现为：会话一开始上下文就已经用掉一大块；你想要 `notification-send-channel`，Claude 却调用了 `notification-send-user`；或者一次查询返回几千行，一个调用就把窗口塞满。\n\n原因是工具定义看起来不花钱：它们在聊天界面里看不见。但它们并不免费。每一个都是提示词文本，功能重叠的工具会逼模型在几乎相同的选项之间做选择。Anthropic 指出，工具多时最常见的失败就是选错工具和参数填错。\n\n正确做法：保持 MCP 工具搜索开启（默认如此），让定义保持延迟加载；运行 `/mcp` 关掉不用的服务器；有 CLI 时优先用 CLI，比如 `gh`；你自己写的工具，要返回过滤后、带可读名称的结果，并提供简洁模式，而不是原样倾倒数据。"
+  },
+  "analogy": {
+    "en": "A waiter and an order slip. The waiter (the model) cannot cook. He writes a slip in a fixed format: a dish from the menu and options in the boxes the slip provides (the schema). The kitchen (the harness) decides whether to make it, cooks it, and sends back a plate tagged with the slip number (the `tool_result` id). If the kitchen is out of salmon, the plate is a note saying so, and the waiter offers something else. The whole menu is read aloud before every order, so a 40-page menu slows every table. A menu that says \"ask for the specials list\" stays short (tool search).",
+    "zh": "服务员和点菜单。服务员（模型）不会做菜。他按固定格式写单子：菜单上的菜名，加上单子上预留格子里的选项（schema）。厨房（harness）决定做不做、负责做，然后端回一盘带单号的菜（`tool_result` 的 id）。如果三文鱼没了，端回来的是一张写着\"没货\"的纸条，服务员就推荐别的。每次点菜前都要把整本菜单念一遍，所以 40 页的菜单会拖慢每一桌。菜单上写\"特价菜请询问\"，菜单就能保持很短（工具搜索）。"
+  },
+  "analogyBreaks": {
+    "en": "A waiter can peek into the kitchen and improvise. The model knows a tool only through its description, so a badly written description is the tool, as far as it knows. And with a shell, the waiter can order raw ingredients and assemble dishes that are on no menu at all.",
+    "zh": "真实的服务员可以探头看厨房、临场发挥。模型只能通过描述认识工具，所以对它来说，写得糟糕的描述就是工具本身。而且有了 shell，服务员可以直接点原材料，拼出菜单上根本没有的菜。"
+  },
+  "timeline": [
+    {
+      "date": "2025-03-19",
+      "ver": "0.2.50",
+      "en": "MCP \"project\" scope: servers live in a committed `.mcp.json`. The tool set becomes part of the repo, shared by everyone who clones it.",
+      "zh": "MCP 新增\"project\"作用域：服务器配置写进可提交的 `.mcp.json`。工具集合成为仓库的一部分，所有克隆者共享。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2025-04-18",
+      "ver": "0.2.74",
+      "en": "The Task tool can write files and run bash. Spawning a subagent is itself a tool call, so delegation runs through the same loop.",
+      "zh": "Task 工具可以写文件、运行 bash。启动子智能体本身就是一次工具调用，委派也走同一个循环。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2025-09-11",
+      "en": "*Writing effective tools for agents*: eval-driven tool design, namespacing, concise vs detailed responses, a 25,000-token default cap on tool responses in Claude Code.",
+      "zh": "《Writing effective tools for agents》：评测驱动的工具设计、命名空间、简洁/详细两种响应，以及 Claude Code 默认把工具响应限制在 25,000 token。",
+      "src": "https://www.anthropic.com/engineering/writing-tools-for-agents"
+    },
+    {
+      "date": "2025-11-04",
+      "en": "*Code execution with MCP*: tools as files the agent reads on demand, 150,000 to 2,000 tokens. Data can flow between tools without passing through the model.",
+      "zh": "《Code execution with MCP》：把工具做成按需读取的文件，token 从 150,000 降到 2,000。数据可以在工具之间流动而不经过模型。",
+      "src": "https://www.anthropic.com/engineering/code-execution-with-mcp"
+    },
+    {
+      "date": "2025-11-24",
+      "en": "*Advanced tool use*: Tool Search Tool (-85% context), programmatic tool calling (-37% tokens), tool use examples (72% to 90% accuracy).",
+      "zh": "《Advanced tool use》：Tool Search Tool（上下文 -85%）、程序化工具调用（token -37%）、工具使用示例（准确率 72% 到 90%）。",
+      "src": "https://www.anthropic.com/engineering/advanced-tool-use"
+    },
+    {
+      "date": "2026-01-08",
+      "ver": "2.1.2",
+      "en": "Large tool outputs are persisted to disk instead of truncated. Claude gets a file reference and reads what it needs, so nothing is silently lost.",
+      "zh": "大工具输出改为保存到磁盘，而不是截断。Claude 拿到文件引用，按需读取，不会悄悄丢失内容。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-01-13",
+      "ver": "2.1.7",
+      "en": "MCP tool search auto mode on for everyone: over 10% of context, definitions are deferred. Connecting many servers stops costing the window up front.",
+      "zh": "MCP 工具搜索自动模式对所有人开启：超过上下文 10% 时延迟加载定义。接很多服务器不再一开始就吃掉窗口。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-07-24",
+      "en": "Context engineering for Claude 5: examples now constrain; TodoWrite description cut from ~9,100 characters to one line; some built-in tools, such as the Task tools, deferred behind `ToolSearch`.",
+      "zh": "面向 Claude 5 的上下文工程：示例反而形成限制；TodoWrite 描述从约 9,100 字符删到一行；部分内置工具（如 Task 类工具）改为通过 `ToolSearch` 延迟加载。",
+      "src": "https://claude.dev/blog/the-new-rules-of-context-engineering-for-claude-5-generation-models/"
+    },
+    {
+      "date": "2026-11-12",
+      "ver": "2.1.323",
+      "en": "Code Mode (experimental, opt-in): Claude writes JavaScript to call its tools. The code-execution idea arrives in Claude Code itself.",
+      "zh": "Code Mode（实验性，需手动开启）：Claude 写 JavaScript 调用工具。代码执行的思路进入 Claude Code 本身。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-12-08",
+      "en": "*Unhobbling agent harnesses*: prefer general tools (shell, SQL) over narrow single-purpose ones; keep narrow tools only where they enforce a boundary or tests show they help.",
+      "zh": "《Unhobbling agent harnesses》：优先通用工具（shell、SQL），而非单一用途的专用工具；专用工具只在守边界或测试证明有用时保留。",
+      "src": "https://claude.dev/blog/unhobbling-agent-harnesses/"
+    }
+  ],
+  "doNow": [
+    {
+      "title": {
+        "en": "See what your tools cost",
+        "zh": "看看你的工具花了多少"
+      },
+      "body": {
+        "en": "Run this at the start of a session. Check how much space MCP tools take compared with your messages and files. Then run `/mcp` and disable servers you are not using today.",
+        "zh": "在会话开始时运行。看看 MCP 工具相对于你的消息和文件占了多少空间。然后运行 `/mcp`，关掉今天用不到的服务器。"
+      },
+      "code": "/context"
+    },
+    {
+      "title": {
+        "en": "Ask for a CLI and a shaped result",
+        "zh": "要求用 CLI，并规定结果形状"
+      },
+      "body": {
+        "en": "A CLI adds no tool definitions, and asking for specific fields keeps the result small. This one prompt applies both lessons.",
+        "zh": "CLI 不增加任何工具定义，指定字段能让结果保持很小。这一个提示词同时用上两条经验。"
+      },
+      "code": "Use the gh CLI, not an MCP tool, to list my open pull requests. Return only number, title and the names of failing checks, one line each.",
+      "codeZh": "用 gh 命令行而不是 MCP 工具，列出我所有打开的 pull request。每个只返回编号、标题和失败检查的名称，每条一行。"
+    },
+    {
+      "title": {
+        "en": "Keep big output out of the window",
+        "zh": "把大输出挡在窗口之外"
+      },
+      "body": {
+        "en": "Large results are persisted to disk anyway, but you can choose the shape up front: write to a file, return a summary.",
+        "zh": "大结果本来就会被存到磁盘，但你可以事先决定形状：写进文件，只返回摘要。"
+      },
+      "code": "Run the full test suite, but don't paste its output. Save it to test.log and show me only the failing test names and the first error line of each.",
+      "codeZh": "运行完整测试套件，但不要把输出贴出来。把它保存到 test.log，只告诉我失败的测试名和每个失败的第一行错误。"
+    },
+    {
+      "title": {
+        "en": "Audit tool descriptions you wrote",
+        "zh": "审查你自己写的工具描述"
+      },
+      "body": {
+        "en": "If you build your own agent or MCP server, this skill command from the unhobbling post checks prompts, tool descriptions and skills for overlap and stale examples.",
+        "zh": "如果你在做自己的智能体或 MCP 服务器，unhobbling 文章里的这个 skill 命令会检查提示词、工具描述和 skills 中的重叠和过时示例。"
+      },
+      "code": "/claude-api prompt-audit"
+    }
+  ],
+  "yours": {
+    "project": "ccdvp-quest",
+    "en": "In ccdvp-quest there was no GitHub connector in claude.ai, so no tool could push. Claude built the path from general tools instead: it packed the commits into a git bundle, transferred the bundle to your device, and used computer use to double-click a `.bat` file that fetched the bundle and pushed (recorded in the project's PROGRESS.md). No tool author planned that route. Tools define what is possible, and general tools like git and a shell compose into paths no narrow tool offers.\n\nYour Claude Code desktop setup shows the other side. The Vercel connector exposes over 200 tools, yet they stay deferred: only their names load until Claude searches with `ToolSearch`, so they cost little context until one is used.\n\nThe improvement: turn the composed path into a named, repeatable tool. Commit the bundle-and-push steps as a script in the repo, with a short CLAUDE.md line saying when to use it and what success prints. The next session runs one known command instead of rediscovering the route, and a failure comes back as a readable error.",
+    "zh": "在 ccdvp-quest 里，claude.ai 没有 GitHub 连接器，所以没有任何工具能直接 push。Claude 改用通用工具拼出了一条路：把提交打包成 git bundle，把 bundle 传到你的设备上，再用 computer use 双击一个 `.bat` 文件，由它拉取 bundle 并推送（记录在项目的 PROGRESS.md 里）。没有哪个工具作者设计过这条路线。工具决定了能做什么，而 git 和 shell 这样的通用工具能组合出任何专用工具都不提供的路径。\n\n你的 Claude Code 桌面端配置展示了另一面。Vercel 连接器提供了 200 多个工具，但它们保持延迟加载：在 Claude 用 `ToolSearch` 搜索之前只加载名字，所以用到之前几乎不占上下文。\n\n改进办法：把这条拼出来的路径变成一个有名字、可重复的工具。把打包并推送的步骤作为脚本提交到仓库，再在 CLAUDE.md 里写一行，说明何时使用、成功时会输出什么。下一个会话就只需运行一个已知命令，而不用重新摸索；失败时也会返回一条看得懂的错误。"
+  },
+  "check": [
+    {
+      "q": {
+        "en": "Claude calls a tool with a malformed date and gets an error. Is the session in trouble, and what decides whether the next call succeeds?",
+        "zh": "Claude 用格式错误的日期调用工具并收到错误。会话出问题了吗？下一次调用能否成功取决于什么？"
+      },
+      "a": {
+        "en": "No. The error is a `tool_result` like any other; the model reads it and retries. Whether the retry works depends mostly on the error text: a specific message (\"use YYYY-MM-DD\") fixes it, an opaque code or traceback may not.",
+        "zh": "没有。错误和其他 `tool_result` 一样，模型读到后会重试。重试能否成功主要取决于错误文本：具体的提示（\"请用 YYYY-MM-DD\"）能让它改对，晦涩的错误码或堆栈则未必。"
+      }
+    },
+    {
+      "q": {
+        "en": "A connector exposes 200 tools and you use 3. With tool search on, what does it cost per request, and what is the trade-off?",
+        "zh": "一个连接器提供 200 个工具，你只用 3 个。开启工具搜索时，每次请求花多少？代价是什么？"
+      },
+      "a": {
+        "en": "Only tool names and server instructions sit in context; full schemas load once Claude searches for them. The trade-off is an extra search step, and some latency, before a tool's first use.",
+        "zh": "上下文里只有工具名和服务器说明；完整 schema 在 Claude 搜索后才加载。代价是第一次使用某个工具前多一步搜索，带来一些延迟。"
+      }
+    },
+    {
+      "q": {
+        "en": "Why can giving agents a SQL database beat giving them a dedicated messaging tool?",
+        "zh": "为什么给智能体一个 SQL 数据库，可能比给它们一个专用消息工具更好？"
+      },
+      "a": {
+        "en": "A narrow tool fixes in advance what agents can do; a general tool with a familiar interface lets a capable model design its own coordination. In the FLT run the lead agent created tables for announcements, assignments, notes, subtasks and finished work.",
+        "zh": "专用工具事先限定了智能体能做什么；接口熟悉的通用工具则让能力强的模型自己设计协作方式。在费马大定理那次运行里，主智能体自己建了公告、分派、笔记、子任务和已完成工作这几张表。"
+      }
+    }
+  ],
+  "sources": [
+    {
+      "t": "How Claude Code works (docs)",
+      "u": "https://code.claude.com/docs/en/how-claude-code-works",
+      "k": "docs"
+    },
+    {
+      "t": "Permissions (docs)",
+      "u": "https://code.claude.com/docs/en/permissions",
+      "k": "docs"
+    },
+    {
+      "t": "Manage costs effectively (docs)",
+      "u": "https://code.claude.com/docs/en/costs",
+      "k": "docs"
+    },
+    {
+      "t": "Building effective agents (2024-12-19)",
+      "u": "https://www.anthropic.com/engineering/building-effective-agents",
+      "k": "post"
+    },
+    {
+      "t": "Writing effective tools for agents (2025-09-11)",
+      "u": "https://www.anthropic.com/engineering/writing-tools-for-agents",
+      "k": "post"
+    },
+    {
+      "t": "Code execution with MCP (2025-11-04)",
+      "u": "https://www.anthropic.com/engineering/code-execution-with-mcp",
+      "k": "post"
+    },
+    {
+      "t": "Introducing advanced tool use (2025-11-24)",
+      "u": "https://www.anthropic.com/engineering/advanced-tool-use",
+      "k": "post"
+    },
+    {
+      "t": "The new rules of context engineering for Claude 5 generation models (2026-07-24)",
+      "u": "https://claude.dev/blog/the-new-rules-of-context-engineering-for-claude-5-generation-models/",
+      "k": "blog"
+    },
+    {
+      "t": "Unhobbling agent harnesses (2026-12-08)",
+      "u": "https://claude.dev/blog/unhobbling-agent-harnesses/",
+      "k": "blog"
+    },
+    {
+      "t": "Claude Code CHANGELOG",
+      "u": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md",
+      "k": "changelog"
+    }
+  ],
+  "related": [
+    "the-loop",
+    "load-on-demand",
+    "permissions-hooks"
+  ]
+}

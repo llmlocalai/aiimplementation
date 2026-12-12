@@ -1,0 +1,309 @@
+{
+  "id": "context-window",
+  "order": 3,
+  "title": {
+    "en": "Context window and compaction",
+    "zh": "上下文窗口与压缩"
+  },
+  "hook": {
+    "en": "Every token in the window is re-read on every turn: what you load early is paid for, and competes for attention, until compacted or cleared.",
+    "zh": "窗口里的每个 token 每一轮都会被重新读一遍：早早装进去的内容，在被压缩或清空之前，每轮都要付费，也都在争夺注意力。"
+  },
+  "readMinutes": 12,
+  "lastChecked": "2026-12-12",
+  "numbers": [
+    {
+      "value": "22,225",
+      "label": {
+        "en": "tokens in use in the docs' example session before /compact (17,095 after, with a 1,725-token summary)",
+        "zh": "文档示例会话在 /compact 前占用的 token 数（压缩后 17,095，其中摘要 1,725）"
+      },
+      "src": "https://code.claude.com/docs/en/context-window"
+    },
+    {
+      "value": "n²",
+      "label": {
+        "en": "pairwise attention relationships for n tokens: why long context dilutes focus",
+        "zh": "n 个 token 之间的两两注意力关系数：长上下文为何会稀释注意力"
+      },
+      "src": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"
+    },
+    {
+      "value": "5",
+      "label": {
+        "en": "most recently modified files Claude gets back after compaction (as text or as a path)",
+        "zh": "压缩后 Claude 能拿回的最近修改文件数（全文或仅路径）"
+      },
+      "src": "https://code.claude.com/docs/en/context-window"
+    },
+    {
+      "value": "50K",
+      "label": {
+        "en": "characters: tool results larger than this go to disk with a preview, not into context (2.1.51)",
+        "zh": "字符：超过此大小的工具结果写入磁盘并只给预览，不直接进入上下文（2.1.51）"
+      },
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    }
+  ],
+  "plain": {
+    "en": "The context window is everything the model sees on one request. The model keeps nothing between requests. Claude Code rebuilds the request every turn: the system prompt, your CLAUDE.md files, and the whole conversation so far, including every file Claude read and every command output it saw. Then it sends all of it again.\n\nThe docs walk through an example session. Before you type a word, about 7,850 tokens are already loaded: a 4,200-token system prompt, 680 tokens of auto memory, 1,800 tokens of project CLAUDE.md, and smaller pieces. A bug fix that reads four files, edits two and runs the tests brings the total to 22,225. Each new message pays for all 22,225 again.\n\nThe window has a hard size, 200K or 1M tokens depending on the model. Quality drops long before that limit, because more tokens means each one gets less of the model's attention. Near the limit, Claude Code **compacts**: it replaces the conversation with a summary and reloads some things from disk.\n\nSo you have two jobs. Keep the window holding what the current task needs. Keep anything that must last in files on disk.",
+    "zh": "上下文窗口（context window）就是模型在一次请求里看到的全部内容。模型在两次请求之间什么都不记。Claude Code 每一轮都重新拼装请求：系统提示词、你的 CLAUDE.md、到目前为止的整段对话（包括 Claude 读过的每个文件、看过的每段命令输出），然后整体再发一遍。\n\n文档给了一个示例会话。你还没打字，就已经装进去约 7,850 个 token：4,200 的系统提示词、680 的自动记忆、1,800 的项目 CLAUDE.md，以及一些零碎项。修一个 bug，读四个文件、改两个、跑一遍测试，总量就到了 22,225。之后每发一条消息，这 22,225 个 token 都要再付一次。\n\n窗口有硬上限，按模型不同是 200K 或 1M token。但远没到上限，质量就开始下滑：token 越多，每个 token 分到的注意力越少。接近上限时，Claude Code 会做**压缩（compaction）**：用一段摘要替换对话，再从磁盘重新加载一部分内容。\n\n所以你有两件事要做：让窗口只装当前任务需要的东西；把需要长期保留的东西放进磁盘上的文件。"
+  },
+  "inside": {
+    "en": "1. **Session start.** Before your first prompt, the docs' example loads: system prompt 4,200 tokens, auto memory (`MEMORY.md`, first 200 lines or 25KB) 680, environment info 280, MCP tool *names* 120, skill *descriptions* 450, `~/.claude/CLAUDE.md` 320, project CLAUDE.md 1,800. MCP tool schemas and skill bodies are not loaded yet; they come in on demand. Rules in `.claude/rules/` without `paths:` load here too, at the same priority as `.claude/CLAUDE.md`.\n2. **Every turn.** The harness appends your message and each tool result to the history and sends the full history. Path-scoped rules and nested CLAUDE.md files enter the *message history* when Claude reads, writes or edits a matching file. Large outputs are kept out: a tool result over 50K characters is saved to disk and Claude gets a path plus a preview (since 2.1.51; 100K before). Hook output over 10,000 characters gets the same treatment with a 2,000-character preview (2.1.89).\n3. **Caching.** The unchanged prefix of the request is served from the prompt cache, so re-sent tokens are cheaper and faster. `/usage` shows lines like \"91% of input tokens from cache\". Caching changes the price. It does not change what the model must attend to.\n4. **Auto-compaction.** Near the auto-compact window, the model summarizes the history and the session restarts on the summary. What comes back:\n\n| Item | After compaction |\n|---|---|\n| System prompt, output style | Still apply |\n| Project-root CLAUDE.md, unscoped rules, auto memory | Reloaded from disk |\n| Skill descriptions, plan-mode plan, git status | Rebuilt or reloaded |\n| `paths:` rules, nested CLAUDE.md | Summarized away; reload when Claude touches a matching file |\n| Files read or edited | Up to 5 most recently modified, as text or only a path (\"Referenced file\") |\n| Invoked skill bodies | First 5,000 tokens each, 25,000 total, newest first |\n| Context hooks added | Summarized |\n| `SessionStart` hooks matching `compact` | Run again, output added |\n\nIn the docs' example, 22,225 tokens become 17,095: the startup rows, a 1,725-token summary, four files and one skill body.\n\n5. **Thrashing guard.** If one file or output is so large that context refills right after each summary, Claude Code stops after three compactions in a row and shows an error instead of looping (2.1.89). Since 2.1.335 the error names instruction files such as CLAUDE.md when they are the biggest consumer.\n6. **Your controls.**\n   - `/context`: live breakdown by category, including which memory files loaded.\n   - `/compact focus on ...`: you choose what the summary keeps.\n   - A \"Compact Instructions\" section in CLAUDE.md: standing guidance for every compaction.\n   - `/rewind`, then **Summarize from here** or **Summarize up to here**: compress only part of the conversation. The original messages stay in the session transcript.\n   - `/autocompact 500k`: move the trigger point.\n   - `/clear`: a fresh window for unrelated work.\n   - A subagent: large reads happen in its window; you get the summary.",
+    "zh": "1. **会话启动。** 在你第一次输入之前，文档示例会加载：系统提示词 4,200 token，自动记忆（`MEMORY.md`，取前 200 行或 25KB）680，环境信息 280，MCP 工具*名称* 120，技能*描述* 450，`~/.claude/CLAUDE.md` 320，项目 CLAUDE.md 1,800。MCP 工具的完整 schema 和技能正文此时都还没加载，用到才加载。`.claude/rules/` 里没有 `paths:` 的规则也在这时加载，优先级与 `.claude/CLAUDE.md` 相同。\n2. **每一轮。** harness 把你的消息和每个工具结果追加进历史，然后发送完整历史。按路径限定的规则和子目录里的 CLAUDE.md，会在 Claude 读、写或编辑匹配文件时进入*消息历史*。大输出会被挡在外面：超过 50K 字符的工具结果写入磁盘，Claude 只拿到路径和预览（2.1.51 起；之前是 100K）。超过 10,000 字符的 hook 输出同样处理，附 2,000 字符预览（2.1.89）。\n3. **缓存。** 请求中没变的前缀走提示词缓存（prompt caching），重复发送的 token 更便宜、更快。`/usage` 会显示类似 \"91% of input tokens from cache\" 的行。缓存改变的是价格，不改变模型需要关注的内容量。\n4. **自动压缩。** 接近自动压缩阈值时，模型把历史总结成摘要，会话在摘要基础上继续。之后能回来的内容：\n\n| 项目 | 压缩之后 |\n|---|---|\n| 系统提示词、输出风格 | 继续生效 |\n| 项目根目录 CLAUDE.md、无路径限定的规则、自动记忆 | 从磁盘重新加载 |\n| 技能描述、计划模式写的计划、git 状态 | 重建或重新加载 |\n| `paths:` 规则、子目录 CLAUDE.md | 被摘要掉；Claude 再碰到匹配文件时重新加载 |\n| 读过或改过的文件 | 最多 5 个最近修改的文件，给全文或只给路径（\"Referenced file\"） |\n| 已调用的技能正文 | 每个保留前 5,000 token，合计 25,000，从最新的开始填 |\n| hook 之前注入的上下文 | 随对话一起被摘要 |\n| 匹配 `compact` 的 `SessionStart` hook | 重新运行，输出加入上下文 |\n\n文档示例中，22,225 个 token 压缩后变成 17,095：启动时的各项、1,725 token 的摘要、四个文件和一个技能正文。\n\n5. **防抖动（thrashing）保护。** 如果某个文件或输出大到每次摘要后上下文立刻又被填满，Claude Code 在连续三次压缩后停止，给出错误而不是死循环（2.1.89）。从 2.1.335 起，如果 CLAUDE.md 之类的指令文件是最大消耗者，错误信息会点名。\n6. **你能用的控制手段。**\n   - `/context`：按类别实时拆分，包括加载了哪些记忆文件。\n   - `/compact focus on ...`：由你决定摘要保留什么。\n   - 在 CLAUDE.md 里写一节 \"Compact Instructions\"：每次压缩都遵循的常驻指引。\n   - `/rewind`，再选 **Summarize from here** 或 **Summarize up to here**：只压缩一部分对话。原始消息仍保存在会话记录里。\n   - `/autocompact 500k`：调整触发点。\n   - `/clear`：换一个干净窗口处理不相关的工作。\n   - 子智能体（subagent）：大量读取发生在它自己的窗口里，你只拿到摘要。"
+  },
+  "why": {
+    "en": "**Why re-send everything?** The model is stateless. Making the harness own the state means the request is the single source of truth: easy to inspect with `/context`, easy to cache, easy to rebuild after a crash.\n\n**Why not keep everything forever?** Anthropic's context engineering post (2025-09-29) names the problem: \"context rot\". As tokens increase, recall from the context decreases, in every model, some more gently than others. Transformers relate every token to every other, n² pairs for n tokens, so the model has an \"attention budget\" and each new token spends some of it. The post's guiding rule is to find \"the smallest possible set of high-signal tokens\". It also says plainly that waiting for bigger windows is not the fix: windows of all sizes will suffer context pollution.\n\n**Why summarize instead of truncate?** Truncation drops the oldest turns, which often hold the task definition. The compaction prompt keeps architectural decisions, unresolved bugs and implementation details, drops redundant tool output, and adds back the five most recent files. The cost is that it is lossy. The dynamic workflows post (2026-06-02) calls the result **goal drift**: edge-case requirements and \"don't do X\" constraints get lost across summaries. That is why durable instructions are reloaded from disk rather than trusted to the summary.\n\n**How the design moved with models.** Sonnet 4.5 showed \"context anxiety\": it wrapped up early near its believed limit. Harnesses then used full context resets plus a handoff file. Opus 4.5 largely removed that behavior, so the 2026-03-24 harness ran one continuous session on automatic compaction. Managed Agents (2026-04-08) went further: the session log is not the context window. Events are stored durably, and the harness can fetch slices with `getEvents()`, so a compaction decision is no longer irreversible.",
+    "zh": "**为什么每轮都重发全部内容？** 模型是无状态的。让 harness 持有状态，请求就成了唯一的事实来源：用 `/context` 看得清，容易缓存，崩溃后也容易重建。\n\n**为什么不一直保留所有内容？** Anthropic 的上下文工程文章（2025-09-29）给这个问题起了名字：“上下文腐化”（context rot）。token 越多，模型从上下文中准确回忆信息的能力越差，所有模型都如此，只是程度不同。Transformer 让每个 token 关注其他所有 token，n 个 token 就有 n² 对关系，所以模型有一个“注意力预算”（attention budget），每多一个 token 就消耗一点。文章的指导原则是找到“最小的高信号 token 集合”。它还直说：等更大的窗口不是解法，任何尺寸的窗口都会被上下文污染困扰。\n\n**为什么做摘要而不是截断？** 截断丢掉最早的轮次，而任务定义往往就在那里。压缩提示词会保留架构决策、未解决的 bug 和实现细节，丢掉冗余的工具输出，再补回最近的五个文件。代价是有损。动态工作流文章（2026-06-02）把后果叫做**目标漂移（goal drift）**：经过几次摘要，边界条件和“不要做 X”这类约束会丢失。这就是为什么长期有效的指令要从磁盘重新加载，而不是指望摘要记住。\n\n**设计如何随模型演进。** Sonnet 4.5 有“上下文焦虑”（context anxiety）：快到它以为的上限时会提前收尾。当时的 harness 用完全重置上下文加交接文件来应对。Opus 4.5 基本消除了这种行为，所以 2026-03-24 文章里的 harness 改成一个连续会话，靠自动压缩撑下去。Managed Agents（2026-04-08）更进一步：会话日志不等于上下文窗口。事件被持久保存，harness 可以用 `getEvents()` 取任意片段，压缩不再是不可逆的决定。"
+  },
+  "rule": {
+    "en": "Treat the window as working memory for one task: put anything that must survive in a file on disk, start unrelated work with `/clear`, and compact on your terms with a focus before the automatic pass guesses.",
+    "zh": "把窗口当成一个任务的工作记忆：必须保留的内容写进磁盘文件；开始不相关的工作先 `/clear`；在自动压缩替你猜之前，带着重点主动压缩。"
+  },
+  "trap": {
+    "en": "**The marathon session.** You keep one session open all day. Early on you said \"don't touch the generated zh files, edit the source\". Two auto-compactions later, Claude edits a generated file. It looks like Claude ignored you. In fact your instruction lived in the conversation, and the conversation was summarized. The summary kept the main task and lost the constraint. Project-root CLAUDE.md, by contrast, is reloaded from disk after every compaction.\n\nThe same session also collects failed attempts. The best-practices docs put it bluntly: after two failed corrections, a third mostly adds to a conversation that already holds two wrong attempts for Claude to keep re-reading.\n\nWhat to do instead:\n- Put standing constraints in CLAUDE.md or an unscoped rule, not in chat.\n- Add a Compact Instructions section that names what must survive.\n- Run `/clear` between unrelated tasks, and after two failed corrections, with one better prompt.\n- Do not count on a 1M window to save you. It moves the wall; it does not stop context rot.",
+    "zh": "**马拉松式会话。** 你一整天只开一个会话。一开始你说过“不要改生成出来的 zh 文件，改源文件”。两次自动压缩之后，Claude 改了生成文件。看起来像是 Claude 无视了你。实际上你的指令只存在于对话里，而对话被摘要了：摘要保留了主任务，丢掉了约束。相比之下，项目根目录的 CLAUDE.md 每次压缩后都会从磁盘重新加载。\n\n同一个会话还会不断积累失败的尝试。最佳实践文档说得很直接：纠正两次还不对，第三次纠正基本只是往一个已经有两次错误尝试的对话里继续加料，Claude 每轮都要把它们重读一遍。\n\n正确做法：\n- 长期有效的约束写进 CLAUDE.md 或无路径限定的规则，不要只在聊天里说。\n- 加一节 Compact Instructions，写明哪些内容必须保留。\n- 不相关的任务之间、以及纠正两次仍失败之后，运行 `/clear`，再用一个更好的提示词重来。\n- 别指望 1M 窗口来救场。它只是把墙往后挪，并不能阻止上下文腐化。"
+  },
+  "analogy": {
+    "en": "Picture a meeting room where, before anyone speaks, the speaker re-reads the entire whiteboard from the top. The posters pinned on the wall are your CLAUDE.md and rules. The writing on the board is the conversation. When the board fills up, someone wipes it, writes a summary in one corner, re-pins the posters, and tapes the five most recent documents back up. A notebook in the drawer is your progress file: it survives every wipe, and a new team reads it first. `/clear` is booking a fresh room for a different meeting.",
+    "zh": "想象一间会议室：每个人发言之前，都要把整块白板从头到尾重读一遍。墙上钉着的海报是你的 CLAUDE.md 和规则；白板上的字是对话。白板写满时，有人把它擦掉，在角落写一段摘要，把海报重新钉好，再把最近的五份文件贴回去。抽屉里的笔记本是你的进度文件：每次擦板它都在，新来的人先读它。`/clear` 则是为另一场会议换一间新会议室。"
+  },
+  "analogyBreaks": {
+    "en": "A person can skim past the irrelevant parts of a board for free. The model cannot: every token competes for attention, and nothing is skipped at no cost. Also, the person who writes the summary is the model itself, and it can drop a detail it wrongly judged unimportant.",
+    "zh": "人看白板可以零成本跳过无关部分，模型不行：每个 token 都在争夺注意力，没有什么是免费跳过的。另外，写摘要的就是模型自己，它可能把一个被它误判为不重要的细节丢掉。"
+  },
+  "timeline": [
+    {
+      "date": "2025-03-18",
+      "ver": "0.2.47",
+      "en": "Automatic conversation compaction arrives, \"for infinite conversation length\". Sessions stop hitting a hard wall; the price is a lossy summary.",
+      "zh": "加入自动对话压缩，号称“无限对话长度”。会话不再撞上硬墙，代价是摘要有损。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2025-07-11",
+      "ver": "1.0.51",
+      "en": "The auto-compact warning threshold rises from 60% to 80%. You get more of the window before being nudged to compact.",
+      "zh": "自动压缩的警告阈值从 60% 提高到 80%。在被提示压缩之前，可以用掉更多窗口。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2025-08-20",
+      "ver": "1.0.86",
+      "en": "`/context` is added \"to help users self-serve debug context issues\". Context stops being invisible: you can see what each category costs.",
+      "zh": "加入 `/context`，“帮助用户自助排查上下文问题”。上下文不再是黑箱，每一类占多少一目了然。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2025-09-29",
+      "en": "Anthropic publishes the context engineering post: context rot, the attention budget, and compaction that keeps decisions plus the five most recent files.",
+      "zh": "Anthropic 发布上下文工程文章：上下文腐化、注意力预算，以及保留决策和最近五个文件的压缩方式。",
+      "src": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"
+    },
+    {
+      "date": "2025-12-10",
+      "ver": "2.0.64",
+      "en": "Auto-compacting becomes instant. Compaction no longer stalls a session, so it can run more often without hurting flow.",
+      "zh": "自动压缩变成即时完成。压缩不再让会话卡住，可以更频繁地进行而不打断工作。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-01-08",
+      "ver": "2.1.2",
+      "en": "Large bash and tool outputs are saved to disk instead of truncated, with file references. Claude can read just the part it needs. On 2026-02-23 (2.1.51) the threshold drops from 100K to 50K characters.",
+      "zh": "大的 bash 和工具输出改为存盘并给出文件引用，而不是截断。Claude 可以只读需要的部分。2026-02-23（2.1.51）阈值从 100K 字符降到 50K。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-02-19",
+      "ver": "2.1.49",
+      "en": "Sonnet 4.6 gets a 1M context window on the Max plan, replacing Sonnet 4.5 with 1M. Bigger windows become the normal choice, not a special one.",
+      "zh": "Sonnet 4.6 在 Max 套餐上提供 1M 上下文窗口，取代 Sonnet 4.5 的 1M 版本。大窗口从特殊选项变成常规选项。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-03-31",
+      "ver": "2.1.89",
+      "en": "Thrash-loop detection: if context refills right after compacting three times in a row, Claude Code stops with an actionable error instead of burning API calls.",
+      "zh": "加入抖动循环检测：如果连续三次压缩后上下文立刻又被填满，Claude Code 会停下并给出可操作的错误，而不是白白消耗 API 调用。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-06-30",
+      "ver": "2.1.197",
+      "en": "Sonnet 5 becomes the default model with a native 1M-token window (Fable 5, from 2026-06-09, also includes 1M by default). On 2026-08-26 (2.1.247) Sonnet 5 auto-compacts at about 967K tokens.",
+      "zh": "Sonnet 5 成为默认模型，原生 1M token 窗口（2026-06-09 发布的 Fable 5 也默认包含 1M）。2026-08-26（2.1.247）起 Sonnet 5 在约 967K token 时自动压缩。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-10-14",
+      "ver": "2.1.299",
+      "en": "Idle compaction: a 200K+ token conversation left idle about 54 minutes is compacted before its one-hour prompt cache expires, so the next message does not reprocess it all.",
+      "zh": "加入空闲压缩：超过 200K token 的对话空闲约 54 分钟后，会在一小时提示词缓存过期前被压缩，下一条消息就不必全部重新处理。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    }
+  ],
+  "doNow": [
+    {
+      "title": {
+        "en": "See what loads before you type",
+        "zh": "看看你打字之前已经加载了什么"
+      },
+      "body": {
+        "en": "Open a fresh session in a project and run this before your first prompt. Read the Memory files and Skills rows: that is your fixed cost on every turn. Compare it with the docs' example of about 7,850 tokens.",
+        "zh": "在某个项目里开一个新会话，第一次输入前先运行它。看 Memory files 和 Skills 两行：那是你每一轮的固定成本。和文档示例的约 7,850 token 比一比。"
+      },
+      "code": "/context"
+    },
+    {
+      "title": {
+        "en": "Tell compaction what must survive",
+        "zh": "告诉压缩哪些内容必须保留"
+      },
+      "body": {
+        "en": "Add this section to the project-root CLAUDE.md. It is reloaded from disk after every compaction and guides each summary.",
+        "zh": "把这一节加到项目根目录的 CLAUDE.md。它每次压缩后都会从磁盘重新加载，并指导每一次摘要。"
+      },
+      "code": "# Compact instructions\n\nWhen compacting, keep: the current task and its acceptance check, every \"do not\" constraint I gave, files changed so far, and failing test names. Drop raw build and test logs. The project state lives in PROGRESS.md; re-read it after compacting."
+    },
+    {
+      "title": {
+        "en": "Compact with a focus at a phase boundary",
+        "zh": "在阶段切换时带着重点压缩"
+      },
+      "body": {
+        "en": "When one batch is done and the next begins, compact yourself instead of waiting for the automatic pass to guess what matters.",
+        "zh": "一个批次完成、下一个开始时，自己主动压缩，不要等自动压缩去猜什么重要。"
+      },
+      "code": "/compact focus on the next content batch: files changed, the push procedure, and open TODOs. Drop the debugging of the last batch."
+    },
+    {
+      "title": {
+        "en": "Write a handoff before you stop",
+        "zh": "结束前写一份交接"
+      },
+      "body": {
+        "en": "Ask Claude to update the progress file so the next fresh session can start from it instead of re-deriving the project.",
+        "zh": "让 Claude 更新进度文件，下一个新会话可以从它开始，不必重新摸索整个项目。"
+      },
+      "code": "Update PROGRESS.md: put the current status and the next 3 steps at the top, add a dated entry for what this session did, and keep the whole file under 80 lines by moving older batch details to docs/progress-archive.md with a link.",
+      "codeZh": "更新 PROGRESS.md：把当前状态和接下来的 3 步放在最上面，为本次会话做的事加一条带日期的记录，并把较早批次的细节移到 docs/progress-archive.md 并加链接，让整个文件保持在 80 行以内。"
+    },
+    {
+      "title": {
+        "en": "Clear between unrelated tasks",
+        "zh": "不相关的任务之间先清空"
+      },
+      "body": {
+        "en": "Name the session first so you can come back with `/resume`, then start clean.",
+        "zh": "先给会话命名，之后可以用 `/resume` 回来，然后从干净的窗口开始。"
+      },
+      "code": "/rename content-batch\n/clear"
+    }
+  ],
+  "yours": {
+    "project": "ccdvp-quest",
+    "en": "Your ccdvp-quest repo keeps a PROGRESS.md \"handoff file\" with dated batches: content status, the push procedure, and what each batch did. That is context stored outside any window. A fresh session reads one file instead of re-deriving the project from the code and git log, which is the same pattern Anthropic's long-running harness uses with `claude-progress.txt` plus git history.\n\nYou have also seen the other half of the design in your current session: a long tool output came back as \"Output too large... saved to\" a file, with a short preview. Claude then read only the part it needed instead of flooding the window.\n\nOne improvement: PROGRESS.md grows with every batch, and every line Claude reads joins the context. Keep the top short (current status, next steps, push procedure) and move old batches to an archive file it links to. Then add a Compact Instructions section to CLAUDE.md that says \"re-read PROGRESS.md after compacting\", so the handoff survives goal drift too.",
+    "zh": "你的 ccdvp-quest 仓库有一个 PROGRESS.md “交接文件”，按日期记录每个批次：内容状态、推送流程、每批做了什么。这就是存放在任何窗口之外的上下文。新会话读这一个文件就行，不必从代码和 git log 里重新推断整个项目。这和 Anthropic 长时运行 harness 用 `claude-progress.txt` 加 git 历史是同一个模式。\n\n在你当前的会话里，你也见到了这套设计的另一半：一段很长的工具输出没有直接塞进来，而是显示 \"Output too large... saved to\" 某个文件，只给了一小段预览。之后 Claude 只读了它需要的那部分，没有把窗口淹掉。\n\n一个改进：PROGRESS.md 每个批次都在变长，而 Claude 读进来的每一行都会进入上下文。把开头保持简短（当前状态、下一步、推送流程），旧批次移到一个归档文件并在开头链接。再在 CLAUDE.md 里加一节 Compact Instructions，写明“压缩后重新读 PROGRESS.md”，让交接信息也能扛过目标漂移。"
+  },
+  "check": [
+    {
+      "q": {
+        "en": "You told Claude in chat \"never edit the generated files\". After an auto-compaction it edits one. Why, and where should the instruction have lived?",
+        "zh": "你在聊天里告诉 Claude“永远不要改生成文件”。一次自动压缩后它改了一个。为什么？这条指令应该放在哪里？"
+      },
+      "a": {
+        "en": "Chat instructions live in the conversation, which compaction summarizes lossily. Project-root CLAUDE.md and unscoped rules are reloaded from disk after compaction, so a standing constraint belongs there or in Compact Instructions.",
+        "zh": "聊天里的指令属于对话，而压缩会有损地摘要对话。项目根目录 CLAUDE.md 和无路径限定的规则会在压缩后从磁盘重新加载，所以长期约束应该写在那里，或写进 Compact Instructions。"
+      }
+    },
+    {
+      "q": {
+        "en": "Prompt caching makes re-sent tokens cheap. Is a 150K-token session therefore as good as a 20K-token one for the same task?",
+        "zh": "提示词缓存让重发的 token 很便宜。那么同一个任务，150K token 的会话是不是和 20K 的一样好？"
+      },
+      "a": {
+        "en": "No. Caching lowers the price and latency of the repeated prefix, but the model still attends over every token, and recall degrades as the context grows (context rot). Cheap is not the same as focused.",
+        "zh": "不是。缓存降低的是重复前缀的价格和延迟，但模型仍然要在所有 token 上分配注意力，上下文越长，回忆准确度越低（上下文腐化）。便宜不等于专注。"
+      }
+    },
+    {
+      "q": {
+        "en": "A rule with `paths:` frontmatter guided Claude well early on. After compaction Claude ignores it until it opens a matching file again. Why?",
+        "zh": "一条带 `paths:` frontmatter 的规则早先很好地约束了 Claude。压缩后 Claude 忽略了它，直到再次打开匹配文件。为什么？"
+      },
+      "a": {
+        "en": "Path-scoped rules load into the message history when triggered, so compaction summarizes them away with everything else; they reload only on the next matching read or edit. If it must persist, remove `paths:` or move it to the project-root CLAUDE.md.",
+        "zh": "按路径限定的规则在被触发时进入消息历史，所以压缩时会和其他内容一起被摘要掉，只有下次读或改匹配文件时才重新加载。如果必须一直生效，就去掉 `paths:`，或者移到项目根目录的 CLAUDE.md。"
+      }
+    }
+  ],
+  "sources": [
+    {
+      "t": "Explore the context window (docs)",
+      "u": "https://code.claude.com/docs/en/context-window",
+      "k": "docs"
+    },
+    {
+      "t": "How Claude Code works (docs)",
+      "u": "https://code.claude.com/docs/en/how-claude-code-works",
+      "k": "docs"
+    },
+    {
+      "t": "Manage costs effectively (docs)",
+      "u": "https://code.claude.com/docs/en/costs",
+      "k": "docs"
+    },
+    {
+      "t": "Checkpointing: rewind and summarize (docs)",
+      "u": "https://code.claude.com/docs/en/checkpointing",
+      "k": "docs"
+    },
+    {
+      "t": "Store instructions and memories (docs)",
+      "u": "https://code.claude.com/docs/en/memory",
+      "k": "docs"
+    },
+    {
+      "t": "Best practices for Claude Code (docs)",
+      "u": "https://code.claude.com/docs/en/best-practices",
+      "k": "docs"
+    },
+    {
+      "t": "Effective context engineering for AI agents (2025-09-29)",
+      "u": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents",
+      "k": "post"
+    },
+    {
+      "t": "Effective harnesses for long-running agents (2025-11-26)",
+      "u": "https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents",
+      "k": "post"
+    },
+    {
+      "t": "Harness design for long-running apps (2026-03-24)",
+      "u": "https://www.anthropic.com/engineering/harness-design-long-running-apps",
+      "k": "post"
+    },
+    {
+      "t": "Scaling Managed Agents with stable interfaces (2026-04-08)",
+      "u": "https://www.anthropic.com/engineering/managed-agents",
+      "k": "post"
+    },
+    {
+      "t": "A harness for every task: dynamic workflows in Claude Code (2026-06-02)",
+      "u": "https://claude.dev/blog/a-harness-for-every-task-dynamic-workflows-in-claude-code/",
+      "k": "blog"
+    },
+    {
+      "t": "Claude Code CHANGELOG",
+      "u": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md",
+      "k": "changelog"
+    }
+  ],
+  "related": [
+    "memory",
+    "load-on-demand",
+    "subagents"
+  ]
+}

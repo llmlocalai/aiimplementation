@@ -1,0 +1,191 @@
+{
+  "id": "permissions-hooks",
+  "order": 8,
+  "title": { "en": "Permissions and hooks", "zh": "权限与钩子" },
+  "hook": {
+    "en": "A rule in CLAUDE.md is advice the model may skip; a deny rule or a hook in settings runs every time, whatever the model decides.",
+    "zh": "写在 CLAUDE.md 里的规则只是建议，模型可能跳过；写在 settings 里的 deny 规则或钩子每次都会执行，不管模型怎么想。"
+  },
+  "readMinutes": 14,
+  "lastChecked": "2026-12-12",
+  "numbers": [
+    {
+      "value": "93%",
+      "label": { "en": "of manual permission prompts users accept anyway: approval fatigue, not review", "zh": "的手动权限提示最终被用户批准：这是审批疲劳，不是审查" },
+      "src": "https://www.anthropic.com/engineering/claude-code-auto-mode"
+    },
+    {
+      "value": "84%",
+      "label": { "en": "fewer permission prompts with sandboxing, in Anthropic's internal usage", "zh": "启用沙箱后权限提示减少的比例（Anthropic 内部使用数据）" },
+      "src": "https://www.anthropic.com/engineering/claude-code-sandboxing"
+    },
+    {
+      "value": "8.5% → 0.4%",
+      "label": { "en": "auto mode false-positive rate on 10,000 real tool calls: fast filter alone vs. the full two-stage pipeline", "zh": "auto 模式在 10,000 次真实工具调用上的误拦率：仅快速过滤 vs. 完整两阶段流程" },
+      "src": "https://www.anthropic.com/engineering/claude-code-auto-mode"
+    },
+    {
+      "value": "17%",
+      "label": { "en": "of real overeager actions (n = 52) that auto mode still lets through: “the honest number”", "zh": "的真实越权操作（n = 52）仍会被 auto 模式放过：官方称之为“诚实的数字”" },
+      "src": "https://www.anthropic.com/engineering/claude-code-auto-mode"
+    }
+  ],
+  "plain": {
+    "en": "Claude Code has two safety mechanisms. Checkpoints let you undo file changes: press `Esc` twice or run `/rewind`. Permissions control what Claude may do without asking. You need both because checkpoints only cover files. A database migration, a deploy or a `git push` can't be rewound, so the only protection for those is stopping them before they run.\n\nPermissions come in two parts. The permission mode sets the default: ask about everything, accept edits, plan only, or auto, where a classifier reviews risky actions instead of you. Permission rules override the mode for specific tools, such as always allow `npm test`, always ask before `git push`, never read `.env`.\n\nHooks are your own code that Claude Code runs at fixed points: before a tool call, after it, when Claude tries to stop, when a session starts.\n\nHere is the difference that matters. Suppose you want Claude never to push before you approve. Write it in CLAUDE.md and Claude will follow it nearly every time, but on each turn that is Claude's call. Put `Bash(git push *)` in the `ask` list of settings.json and Claude Code prompts you every time, even in auto mode. The first is advice to the model. The second is enforced by the harness.",
+    "zh": "Claude Code 有两套安全机制。检查点（checkpoint）让你撤销文件改动：按两次 `Esc` 或运行 `/rewind`。权限（permission）控制 Claude 不经询问能做什么。两者都需要，因为检查点只管文件。数据库迁移、部署、`git push` 都没法回滚，对这些操作唯一的保护是在执行前拦住。\n\n权限分两部分。权限模式（permission mode）决定默认行为：什么都问、自动接受编辑、只做计划，或者 auto 模式，由分类器代替你审查有风险的操作。权限规则（permission rule）针对具体工具覆盖模式，比如总是允许 `npm test`、`git push` 前总是询问、永远不许读 `.env`。\n\n钩子（hook）是你自己的代码，Claude Code 会在固定时点运行它：工具调用前、调用后、Claude 想停下时、会话开始时。\n\n关键区别在这里。假设你希望 Claude 在你批准前绝不推送。写进 CLAUDE.md，Claude 几乎每次都会照做，但每一轮做不做仍由 Claude 决定。把 `Bash(git push *)` 放进 settings.json 的 `ask` 列表，Claude Code 每次都会提示你，auto 模式下也一样。前者是给模型的建议，后者由 harness 强制执行。"
+  },
+  "inside": {
+    "en": "**What happens to one tool call**, in order:\n\n1. Claude emits a tool call, for example `Bash` with `git push origin main`.\n2. **PreToolUse hooks** whose `matcher` fits the tool name run in parallel, each getting the event as JSON on stdin. A handler's `if` field (permission-rule syntax, such as `Bash(git *)`) narrows it further. A hook that exits **2** blocks the call before permission rules are evaluated, even if an allow rule matches, and its stderr goes to Claude as the reason. A hook that prints JSON can return `permissionDecision` `allow`, `deny`, `ask` or `defer`; across hooks, deny > defer > ask > allow. `updatedInput` rewrites the arguments (since v2.0.10).\n3. **Permission rules**: deny, then ask, then allow. The first match in that order decides, and specificity doesn't change the order: a deny `Bash(aws *)` beats an allow `Bash(aws s3 ls)`. A hook's `allow` does not bypass a matching deny or ask rule. Rules from every settings level merge, and a deny at any level can't be allowed by another. In compound commands, every subcommand must be allowed, and a deny or ask rule fires on any subcommand, even inside `$()`.\n4. **The permission mode** decides whatever no rule decided:\n\n| Mode | Behavior |\n|---|---|\n| `default` (Manual) | asks before edits and shell commands |\n| `acceptEdits` | edits and `mkdir`/`touch`/`mv`/`cp` in the working directory without asking |\n| `plan` | explores and proposes; no edits |\n| `auto` | a classifier reviews actions; built-in starting mode from v2.1.283 |\n| `dontAsk` | denies anything that would prompt |\n| `bypassPermissions` | skips prompts; only for containers or VMs |\n\n`Shift+Tab` cycles modes; `defaultMode` in settings sets the start.\n5. If a prompt would appear, `PermissionRequest` hooks can answer it. When auto mode denies a call, `PermissionDenied` fires (v2.1.89).\n6. The tool runs. With `/sandbox`, Bash runs under bubblewrap (Linux) or Seatbelt (macOS): writes only inside the working directory, network only through a proxy that enforces allowed domains. The limits cover child processes too.\n7. **PostToolUse** runs. It can't block, the tool already ran, but exit 2 shows stderr to Claude. This is where a formatter goes.\n8. When Claude tries to end the turn, **Stop** hooks run; exit 2 sends it back to work.\n\n**Inside auto mode.** Calls pass three tiers. Tier 1: a built-in allowlist of tools that can't change state, plus your allow rules, except that entering auto mode drops rules granting arbitrary code execution (blanket shell, `python`/`node` wildcards, package-manager run commands). Tier 2: file edits inside the project, reviewable in git. Tier 3: everything else goes to a transcript classifier (Sonnet 4.6 at launch). Stage 1 emits one token, tuned to err toward blocking; only flagged calls reach stage 2, which reasons step by step on the same prompt, mostly a cache hit. The classifier sees only user messages and tool-call payloads: Claude's own text and tool results are stripped. A separate probe scans tool outputs for prompt injection before Claude reads them. After 3 consecutive or 20 total denials, auto mode stops and asks you; in `claude -p` it exits.\n\n**Hooks, concretely.** Five handler types: `command`, `http`, `mcp_tool`, `prompt`, `agent`. Events include `SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PermissionRequest`, `PostToolUse`, `Stop`, `SubagentStop`, `PreCompact`. They live in `~/.claude/settings.json`, `.claude/settings.json`, `.claude/settings.local.json`, managed policy, plugins, or skill and subagent frontmatter. A command hook times out after 600 seconds by default, and a timed-out PreToolUse hook does not block unless it sets `onFailure: \"block\"`.",
+    "zh": "**一次工具调用依次经历什么：**\n\n1. Claude 发出工具调用，比如 `Bash`，命令是 `git push origin main`。\n2. `matcher` 命中该工具名的 **PreToolUse 钩子** 并行运行，每个都从 stdin 收到 JSON 格式的事件。handler 的 `if` 字段（权限规则语法，如 `Bash(git *)`）可以进一步收窄。钩子以退出码 **2** 退出时，会在权限规则评估之前拦下调用，即使有 allow 规则匹配也一样，其 stderr 作为理由交给 Claude。输出 JSON 的钩子可以返回 `permissionDecision`：`allow`、`deny`、`ask` 或 `defer`；多个钩子之间 deny > defer > ask > allow。`updatedInput` 可以改写参数（v2.0.10 起）。\n3. **权限规则**：先 deny，再 ask，最后 allow。按这个顺序第一个命中的规则说了算，规则写得更具体也不会改变顺序：deny `Bash(aws *)` 压过 allow `Bash(aws s3 ls)`。钩子返回 `allow` 也绕不过命中的 deny 或 ask 规则。各级 settings 的规则会合并，任何一级的 deny 都不能被另一级放行。复合命令里每个子命令都必须被允许；deny 或 ask 规则只要命中任一子命令就生效，`$()` 里面的也算。\n4. **权限模式** 处理规则没有决定的情况：\n\n| 模式 | 行为 |\n|---|---|\n| `default`（Manual） | 编辑和 shell 命令前都询问 |\n| `acceptEdits` | 工作目录内的编辑和 `mkdir`/`touch`/`mv`/`cp` 不询问 |\n| `plan` | 只探索和提方案，不编辑 |\n| `auto` | 由分类器审查操作；v2.1.283 起为内置的起始模式 |\n| `dontAsk` | 凡是需要询问的一律拒绝 |\n| `bypassPermissions` | 跳过提示；只用于容器或虚拟机 |\n\n`Shift+Tab` 循环切换模式；settings 中的 `defaultMode` 决定会话起始模式。\n5. 如果要弹出提示，`PermissionRequest` 钩子可以替你回答。auto 模式拒绝某次调用时，会触发 `PermissionDenied`（v2.1.89）。\n6. 工具执行。开启 `/sandbox` 后，Bash 运行在 bubblewrap（Linux）或 Seatbelt（macOS）之下：只能写工作目录，网络只能经过一个按允许域名放行的代理。限制同样覆盖子进程。\n7. **PostToolUse** 运行。它拦不住，工具已经跑完了，但退出码 2 会把 stderr 交给 Claude。格式化工具就放在这里。\n8. Claude 想结束本轮时运行 **Stop** 钩子；退出码 2 会让它回去继续干。\n\n**auto 模式内部。** 调用经过三层。第 1 层：内置的不改变状态的工具白名单，加上你的 allow 规则；但进入 auto 模式时，会丢弃能执行任意代码的规则（整体放开 shell、`python`/`node` 通配、包管理器的 run 命令）。第 2 层：项目内的文件编辑，可以在 git 里审查。第 3 层：其余一切交给转录分类器（transcript classifier，发布时运行在 Sonnet 4.6 上）。第一阶段只输出一个 token，调成宁可多拦；只有被标记的调用进入第二阶段，在同一个提示上逐步推理，基本命中缓存。分类器只看用户消息和工具调用的实际内容：Claude 自己说的话和工具结果都被剥离。另有一个探针在 Claude 读取工具输出之前扫描提示注入（prompt injection）。连续 3 次或累计 20 次被拒后，auto 模式会停下来问你；在 `claude -p` 中则直接退出。\n\n**钩子的具体形态。** 五种 handler 类型：`command`、`http`、`mcp_tool`、`prompt`、`agent`。事件包括 `SessionStart`、`UserPromptSubmit`、`PreToolUse`、`PermissionRequest`、`PostToolUse`、`Stop`、`SubagentStop`、`PreCompact`。它们可以写在 `~/.claude/settings.json`、`.claude/settings.json`、`.claude/settings.local.json`、托管策略、插件，或技能和子智能体的 frontmatter 里。command 钩子默认 600 秒超时；PreToolUse 钩子超时后不会拦截调用，除非设置了 `onFailure: \"block\"`。"
+  },
+  "why": {
+    "en": "**Prompts stopped being review.** Users accept 93% of permission prompts. A prompt answered on reflex adds friction without safety, and it trains people to stop reading. The two existing escapes were poor: the sandbox is safe but each new capability needs configuring, and `--dangerously-skip-permissions` offers no protection at all.\n\n**The danger is overeager help, not malice.** Anthropic's internal incident log includes deleting remote git branches from a misread instruction, uploading an engineer's GitHub auth token to an internal compute cluster, and attempting migrations against a production database. None involved hostile reasoning. That is why the classifier asks whether the user authorized this action, not whether it relates to the goal: “clean up my branches” doesn't authorize a batch delete.\n\n**Why reasoning-blind.** If the classifier read Claude's explanations, Claude could talk it into a bad call. Tool results are where injected text enters, so stripping them is the main injection defense. Anthropic tested alternatives: adding assistant messages and tool results lowered performance on the overeager set; tool calls alone lost the user-intent anchor and blocked things users had asked for.\n\n**Why two stages.** One stage forces a trade between cost and false positives. A cautious one-token filter (8.5% FPR) plus reasoning only on flagged calls gets to 0.4%. The price is recall: 17% of real overeager actions get through. Anthropic calls auto mode a large improvement over skipping permissions and not a replacement for careful human review on high-stakes infrastructure.\n\n**Why deny-first and hooks.** If any allow could carve an exception, one loose project rule or one hook could undo an organization's deny. And CLAUDE.md is delivered as a user message with no guarantee of strict compliance, so anything that must always happen needs code the harness runs. As models improved, the defaults moved: the classifier model later defaulted to Sonnet 5 (v2.1.210), and auto became the built-in starting mode (v2.1.283).",
+    "zh": "**提示框已经不再是审查。** 用户批准了 93% 的权限提示。条件反射式地点“同意”只增加摩擦、不增加安全，还会让人养成不看内容的习惯。原有的两条出路都不理想：沙箱安全，但每加一项能力都要配置；`--dangerously-skip-permissions` 则完全没有保护。\n\n**危险来自“过度热心”，而不是恶意。** Anthropic 内部的事故日志里有：误解指令删除了远程 git 分支、把工程师的 GitHub 认证令牌上传到内部计算集群、试图对生产数据库执行迁移。这些都没有任何敌意推理。所以分类器问的是“用户是否授权了这个操作”，而不是“这个操作和目标是否相关”：“清理一下我的分支”并不等于授权批量删除。\n\n**为什么要“看不到推理”（reasoning-blind）。** 如果分类器读 Claude 的解释，Claude 就可能把它说服，做出错误判断。工具结果是注入文本进入的地方，剥离它们是主要的注入防线。Anthropic 测试过替代方案：加入 assistant 消息和工具结果后，在越权测试集上表现下降；只看工具调用则失去了“用户意图”这个锚点，会拦下用户明确要求的操作。\n\n**为什么分两阶段。** 单阶段必须在成本和误拦之间二选一。一个谨慎的单 token 过滤器（误拦率 8.5%），再只对被标记的调用做推理，就能降到 0.4%。代价是召回率：17% 的真实越权操作会漏过去。Anthropic 的说法是：相比跳过权限，auto 模式是很大的改进；但在高风险基础设施上，它不能替代仔细的人工审查。\n\n**为什么 deny 优先、为什么要钩子。** 如果任何 allow 都能开例外，一条宽松的项目规则或一个钩子就能推翻组织级的 deny。而 CLAUDE.md 是作为用户消息送达的，不保证被严格遵守，所以任何“必须每次都发生”的事都需要由 harness 运行的代码来保证。随着模型进步，默认值也在变：分类器模型后来默认改为 Sonnet 5（v2.1.210），auto 也成了内置的起始模式（v2.1.283）。"
+  },
+  "rule": {
+    "en": "If something must always or never happen, put it in settings as a deny or ask rule or a command hook, and check it with /permissions and /hooks; keep CLAUDE.md for judgment calls Claude is allowed to make.",
+    "zh": "凡是必须每次发生或绝不能发生的事，都写进 settings，用 deny / ask 规则或 command 钩子实现，并用 /permissions 和 /hooks 确认它真的存在；CLAUDE.md 只留给允许 Claude 自行判断的事。"
+  },
+  "trap": {
+    "en": "The trap is believing a written rule is an enforced one. You write “run Prettier after every edit” or “never push without approval” in CLAUDE.md or a rules file, Claude follows it most of the time, and you assume the mechanism exists. Nothing in settings backs it, so on the turn Claude decides otherwise, nothing stops it.\n\nThere are quieter versions. A PreToolUse hook that times out lets the call through unless `onFailure` is `\"block\"`. A `prompt` hook asks another model, so it isn't deterministic. A rule written for `Bash` doesn't cover the `PowerShell` tool on Windows, and `Bash(git push *)` doesn't match `git -C . push`. A blanket `Bash(python *)` allow rule you added for convenience is dropped in auto mode.\n\nInstead: open `/hooks` and `/permissions` and check that the rule you rely on is listed. Then test it by asking Claude to do the forbidden thing and watching the harness stop it.",
+    "zh": "陷阱是把“写下来的规则”当成“被强制执行的规则”。你在 CLAUDE.md 或某个 rules 文件里写了“每次编辑后运行 Prettier”或“未经批准不许推送”，Claude 大多数时候照做，于是你以为这个机制存在。可 settings 里没有任何东西支撑它，Claude 哪一轮决定不照做，就没有任何东西拦得住。\n\n还有更隐蔽的版本。PreToolUse 钩子超时后会放行，除非 `onFailure` 设为 `\"block\"`。`prompt` 钩子是让另一个模型判断，不是确定性的。为 `Bash` 写的规则管不到 Windows 上的 `PowerShell` 工具，`Bash(git push *)` 也匹配不到 `git -C . push`。你图方便加的 `Bash(python *)` 这类整体放行规则，进入 auto 模式时会被丢弃。\n\n正确做法：打开 `/hooks` 和 `/permissions`，确认你依赖的规则确实列在里面。再测试一次：让 Claude 去做被禁止的事，看 harness 是否拦下。"
+  },
+  "analogy": {
+    "en": "An office building. The memo on the wall saying “don't enter the server room” is CLAUDE.md: most staff obey it, but it can't stop anyone. The badge readers are permission rules: the blocked list is checked first, then doors that need an escort (ask), then open doors (allow), and no open-door list can override a block. The smoke detectors and turnstiles wired into the building are hooks: they fire at fixed points whatever anyone intends. The guard watching CCTV with the sound off is auto mode's classifier: it judges what people do, not what they say. And the cleaners' reset of the furniture is checkpoints: they can undo rooms, not parcels already mailed.",
+    "zh": "想象一栋办公楼。墙上贴的“请勿进入机房”通知就是 CLAUDE.md：大多数员工会遵守，但它拦不住任何人。门禁读卡器是权限规则：先查黑名单，再查需要陪同的门（ask），最后是自由通行的门（allow），任何通行名单都不能推翻黑名单。接入大楼系统的烟雾报警器和闸机是钩子：不管谁怎么想，到了固定时点就会触发。关掉声音看监控的保安是 auto 模式的分类器：只看人做了什么，不听人说了什么。保洁把家具复位就是检查点：房间能恢复，已经寄出去的包裹追不回来。"
+  },
+  "analogyBreaks": {
+    "en": "Doors are physical; commands are text. A rule matches command strings, so `git -C . push` or a script that calls git can slip past a `git push` rule. The guard here is a model that misses 17% of real overeager actions. And your own hooks can be buggy or time out, which a wired smoke detector rarely does.",
+    "zh": "门是实体的，命令是文本。规则匹配的是命令字符串，`git -C . push` 或一个内部调用 git 的脚本就可能绕过针对 `git push` 的规则。这里的保安是一个模型，会漏掉 17% 的真实越权操作。而你自己写的钩子可能有 bug 或超时，接好线的烟雾报警器很少这样。"
+  },
+  "timeline": [
+    {
+      "date": "2025-05-30", "ver": "1.0.7",
+      "en": "/allowed-tools renamed /permissions. Permissions are framed as rules you manage, not a list of tools you switched on.",
+      "zh": "/allowed-tools 改名为 /permissions。权限从“打开了哪些工具”变成“你管理的一组规则”。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2025-06-30", "ver": "1.0.38",
+      "en": "Hooks released, shaped by community input. For the first time, your code runs at fixed points in the loop whatever the model decides.",
+      "zh": "钩子正式发布，参考了社区意见。第一次可以让你的代码在循环的固定时点运行，不管模型怎么决定。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2025-07-28", "ver": "1.0.62",
+      "en": "SessionStart hook added. Setup and context loading can be guaranteed at the start of every session instead of requested in CLAUDE.md.",
+      "zh": "新增 SessionStart 钩子。初始化和加载上下文可以在每次会话开始时得到保证，而不是在 CLAUDE.md 里请求。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2025-10-07", "ver": "2.0.10",
+      "en": "PreToolUse hooks can modify tool inputs. A hook can now fix a call (add a flag, rewrite a path) instead of only blocking it.",
+      "zh": "PreToolUse 钩子可以修改工具输入。钩子从此能修正一次调用（加个参数、改个路径），而不只是拦下它。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2025-10-20", "ver": "2.0.24",
+      "en": "Sandbox mode for the Bash tool on Linux and macOS, with filesystem and network isolation. Anthropic reports 84% fewer prompts internally.",
+      "zh": "Linux 和 macOS 上的 Bash 工具沙箱模式发布，提供文件系统和网络隔离。Anthropic 报告内部权限提示减少 84%。",
+      "src": "https://www.anthropic.com/engineering/claude-code-sandboxing"
+    },
+    {
+      "date": "2025-10-30", "ver": "2.0.30",
+      "en": "Prompt-based stop hooks: a model, not a script, can judge whether Claude may stop. Flexible, but no longer deterministic.",
+      "zh": "基于提示的 stop 钩子：由一个模型而不是脚本来判断 Claude 能否停下。更灵活，但不再是确定性的。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-03-25",
+      "en": "Auto mode post: classifiers replace most prompts. Two layers, three tiers, a reasoning-blind two-stage classifier, 0.4% false positives and 17% missed overeager actions.",
+      "zh": "auto 模式文章：分类器取代大多数提示。两层防御、三层分级、看不到推理的两阶段分类器，误拦率 0.4%，越权操作漏放率 17%。",
+      "src": "https://www.anthropic.com/engineering/claude-code-auto-mode"
+    },
+    {
+      "date": "2026-03-31", "ver": "2.1.89",
+      "en": "PermissionDenied hook fires after auto mode classifier denials; returning retry: true tells the model it may retry. Denials become something your code can react to.",
+      "zh": "新增 PermissionDenied 钩子，在 auto 模式分类器拒绝后触发；返回 retry: true 告诉模型可以重试。拒绝变成了你的代码可以响应的事件。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-09-25", "ver": "2.1.283",
+      "en": "Sessions with no permission mode configured start in auto mode (first for third-party providers and telemetry-off, every plan from 2.1.284). permissions.defaultMode still overrides it.",
+      "zh": "未配置权限模式的会话改为以 auto 模式启动（先是第三方提供商和关闭遥测的会话，2.1.284 起覆盖所有套餐）。permissions.defaultMode 仍可覆盖。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    }
+  ],
+  "doNow": [
+    {
+      "title": { "en": "See what is actually enforced", "zh": "看看真正生效的是什么" },
+      "body": {
+        "en": "Open the hooks menu, then /permissions. Anything a rules file promises that isn't listed here doesn't exist.",
+        "zh": "打开钩子菜单，再打开 /permissions。rules 文件里承诺过、但这里没有列出来的东西，都不存在。"
+      },
+      "code": "/hooks"
+    },
+    {
+      "title": { "en": "Make “ask before git push” a guarantee", "zh": "把“推送前先问我”变成保证" },
+      "body": {
+        "en": "Add to .claude/settings.json. The ask rules are the guarantee: they prompt even in auto mode, and on Windows you need the PowerShell form too. The hook adds the reason to the prompt. It runs in Git Bash, or PowerShell if Git Bash is missing; the echo works in both.",
+        "zh": "加到 .claude/settings.json。真正的保证是 ask 规则：auto 模式下也会提示；在 Windows 上还需要 PowerShell 的写法。钩子负责在提示里显示原因。钩子在 Git Bash 中运行，没有 Git Bash 时用 PowerShell，这条 echo 在两者中都能用。"
+      },
+      "code": "{\n  \"permissions\": {\n    \"ask\": [\"Bash(git push *)\", \"PowerShell(git push *)\"]\n  },\n  \"hooks\": {\n    \"PreToolUse\": [\n      {\n        \"matcher\": \"Bash|PowerShell\",\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"if\": \"Bash(git push *)\",\n            \"command\": \"echo '{\\\"hookSpecificOutput\\\":{\\\"hookEventName\\\":\\\"PreToolUse\\\",\\\"permissionDecision\\\":\\\"ask\\\",\\\"permissionDecisionReason\\\":\\\"Push only after the screenshots are approved.\\\"}}'\"\n          },\n          {\n            \"type\": \"command\",\n            \"if\": \"PowerShell(git push *)\",\n            \"command\": \"echo '{\\\"hookSpecificOutput\\\":{\\\"hookEventName\\\":\\\"PreToolUse\\\",\\\"permissionDecision\\\":\\\"ask\\\",\\\"permissionDecisionReason\\\":\\\"Push only after the screenshots are approved.\\\"}}'\"\n          }\n        ]\n      }\n    ]\n  }\n}"
+    },
+    {
+      "title": { "en": "Run Prettier after every edit, for real", "zh": "真正做到每次编辑后运行 Prettier" },
+      "body": {
+        "en": "The docs' own PostToolUse example. It needs jq on your PATH. Test it by asking Claude to add a badly indented line; the saved file comes back formatted.",
+        "zh": "这是文档里自带的 PostToolUse 示例，需要 PATH 中有 jq。测试方法：让 Claude 加一行缩进错乱的代码，保存后的文件会被格式化。"
+      },
+      "code": "{\n  \"hooks\": {\n    \"PostToolUse\": [\n      {\n        \"matcher\": \"Edit|Write\",\n        \"hooks\": [\n          { \"type\": \"command\", \"command\": \"f=$(jq -r '.tool_input.file_path') && npx prettier --write --ignore-unknown \\\"$f\\\"\" }\n        ]\n      }\n    ]\n  }\n}"
+    },
+    {
+      "title": { "en": "Read auto mode's default rules", "zh": "读一遍 auto 模式的默认规则" },
+      "body": {
+        "en": "Print the classifier's default environment, block rules and allow exceptions before you customize them. Edit this baseline rather than starting from scratch.",
+        "zh": "在自定义之前，先打印分类器默认的环境、拦截规则和放行例外。在这个基线上修改，不要从零写起。"
+      },
+      "code": "claude auto-mode defaults"
+    },
+    {
+      "title": { "en": "Turn your rules file into config", "zh": "把 rules 文件变成配置" },
+      "body": {
+        "en": "Have Claude compare what your rule files promise with what settings actually contain, and propose the missing pieces.",
+        "zh": "让 Claude 对比 rules 文件承诺的内容和 settings 中实际存在的配置，提出缺失的部分。"
+      },
+      "code": "Read every file in ~/.claude/rules and .claude/rules, and my ~/.claude/settings.json and .claude/settings.json. List each rule that says something always or never happens, say whether a hook or permission rule enforces it today, and for the ones that should be guaranteed, propose the exact settings.json entry. Don't edit any file yet.",
+      "codeZh": "读取 ~/.claude/rules 和 .claude/rules 中的所有文件，以及我的 ~/.claude/settings.json 和 .claude/settings.json。列出每一条声称某事“总是”或“绝不”发生的规则，说明目前是否有钩子或权限规则在强制执行它；对于应当得到保证的那些，给出确切的 settings.json 条目。暂时不要修改任何文件。"
+    }
+  ],
+  "yours": {
+    "project": "aiimplementation",
+    "en": "Your global rule ~/.claude/rules/hooks.md describes four hooks: Prettier after edits, a type-check on .ts files, a console.log warning, and a review step before git push. Your ~/.claude/settings.json has no \"hooks\" block, only model, effort and update-channel settings. So none of those hooks exist. Worse, the rules file loads into every session as instructions, so Claude is told Prettier runs after edits when nothing does. A rule that says a hook exists is only advice; only settings make it run.\n\nThe same gap sits under this rebuild. “Do not push until I approve the screenshots” is followed by judgment today. It has probably held, but on any turn it is Claude's call. The ask rules and the PreToolUse hook in the second step above turn it into a guarantee: Claude Code prompts you before every push, in auto mode too, with the reason on screen.\n\nImprovement: rewrite hooks.md to describe only what /hooks shows, and add the hooks you actually want to settings.json one at a time.",
+    "zh": "你的全局规则 ~/.claude/rules/hooks.md 描述了四个钩子：编辑后运行 Prettier、对 .ts 文件做类型检查、console.log 警告、git push 前打开审查。可你的 ~/.claude/settings.json 里没有 \"hooks\" 块，只有模型、effort 和更新通道几项设置。所以这些钩子一个都不存在。更糟的是，这个 rules 文件会作为指令载入每个会话，于是 Claude 被告知“编辑后会跑 Prettier”，而实际上什么都没跑。一条声称“钩子存在”的规则只是建议，只有 settings 才能让它运行。\n\n这次重建也有同样的缺口。“截图批准前不要推送”目前靠的是判断。到现在大概都守住了，但每一轮守不守仍由 Claude 决定。上面第二步里的 ask 规则和 PreToolUse 钩子能把它变成保证：每次推送前 Claude Code 都会提示你，auto 模式下也一样，并在屏幕上显示原因。\n\n改进：把 hooks.md 改成只描述 /hooks 里真实存在的内容，再把你真正想要的钩子逐个加进 settings.json。"
+  },
+  "check": [
+    {
+      "q": { "en": "You allow Bash(npm *) in user settings and a project deny has Bash(npm publish *). A PreToolUse hook returns allow for npm publish. What happens?", "zh": "你在用户 settings 里 allow 了 Bash(npm *)，项目 settings 里 deny 了 Bash(npm publish *)。一个 PreToolUse 钩子对 npm publish 返回 allow。结果如何？" },
+      "a": { "en": "It is blocked. Rules merge across scopes and deny is evaluated first, specificity doesn't matter, and a hook's allow doesn't bypass a matching deny rule.", "zh": "被拦下。各级规则会合并，deny 最先评估，与写得是否具体无关；钩子返回 allow 也绕不过命中的 deny 规则。" }
+    },
+    {
+      "q": { "en": "Why does the auto mode classifier never see Claude's explanation of why an action is safe?", "zh": "为什么 auto 模式的分类器永远看不到 Claude 对“这个操作为什么安全”的解释？" },
+      "a": { "en": "So Claude can't argue it into a bad call; it judges what was done, not what was said. Anthropic also measured that including assistant text and tool results made it worse on real overeager actions.", "zh": "为了不让 Claude 把它说服而做出错误判断；它评判的是做了什么，而不是说了什么。Anthropic 还测出，加入 assistant 文本和工具结果后，在真实越权操作上的表现反而变差。" }
+    },
+    {
+      "q": { "en": "You want formatting after every edit and a hard stop on edits to migrations/. Which event, and which can actually block?", "zh": "你希望每次编辑后都格式化，并且绝对禁止编辑 migrations/。分别用什么事件？哪个真正能拦截？" },
+      "a": { "en": "Formatting goes on PostToolUse with matcher Edit|Write; it can't block because the edit already happened. The migrations rule needs a PreToolUse hook exiting 2 or an Edit(./migrations/**) deny rule, which stop the call before it runs.", "zh": "格式化放在 PostToolUse，matcher 为 Edit|Write；它拦不住，因为编辑已经发生了。migrations 规则要用以退出码 2 退出的 PreToolUse 钩子，或 Edit(./migrations/**) deny 规则，它们会在调用执行前拦下。" }
+    }
+  ],
+  "sources": [
+    { "t": "How Claude Code works (docs)", "u": "https://code.claude.com/docs/en/how-claude-code-works", "k": "docs" },
+    { "t": "Configure permissions (docs)", "u": "https://code.claude.com/docs/en/permissions", "k": "docs" },
+    { "t": "Hooks reference (docs)", "u": "https://code.claude.com/docs/en/hooks", "k": "docs" },
+    { "t": "Best practices (docs)", "u": "https://code.claude.com/docs/en/best-practices", "k": "docs" },
+    { "t": "Checkpointing (docs)", "u": "https://code.claude.com/docs/en/checkpointing", "k": "docs" },
+    { "t": "Memory (docs)", "u": "https://code.claude.com/docs/en/memory", "k": "docs" },
+    { "t": "How we built Claude Code auto mode (2026-03-25)", "u": "https://www.anthropic.com/engineering/claude-code-auto-mode", "k": "post" },
+    { "t": "Making Claude Code safer with sandboxing (2025-10-20)", "u": "https://www.anthropic.com/engineering/claude-code-sandboxing", "k": "post" },
+    { "t": "Claude Code CHANGELOG", "u": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md", "k": "changelog" }
+  ],
+  "related": ["verification", "tool-calls", "the-loop"]
+}

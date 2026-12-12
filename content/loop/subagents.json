@@ -1,0 +1,307 @@
+{
+  "id": "subagents",
+  "order": 6,
+  "title": {
+    "en": "Subagents and fleets",
+    "zh": "子智能体与智能体集群"
+  },
+  "hook": {
+    "en": "A subagent buys a clean context window, not a smarter answer. Delegate when the work is independent or noisy; mandating it adds cost.",
+    "zh": "子智能体换来的是一个干净的上下文窗口，而不是更聪明的答案。工作独立或输出嘈杂时才委派；强制委派只会增加成本。"
+  },
+  "readMinutes": 13,
+  "lastChecked": "2026-12-12",
+  "numbers": [
+    {
+      "value": "+90.2%",
+      "label": {
+        "en": "Opus 4 lead with Sonnet 4 subagents vs single-agent Opus 4 on Anthropic's internal research eval",
+        "zh": "在 Anthropic 内部研究评测上，Opus 4 主智能体带 Sonnet 4 子智能体，相比单智能体 Opus 4 的提升"
+      },
+      "src": "https://www.anthropic.com/engineering/multi-agent-research-system"
+    },
+    {
+      "value": "15×",
+      "label": {
+        "en": "tokens a multi-agent system uses compared with a chat (a single agent uses about 4×)",
+        "zh": "多智能体系统消耗的 token 约为普通聊天的 15 倍（单个智能体约为 4 倍）"
+      },
+      "src": "https://www.anthropic.com/engineering/multi-agent-research-system"
+    },
+    {
+      "value": "+55%",
+      "label": {
+        "en": "cost per ticket when delegation to a specialist was required instead of merely offered",
+        "zh": "把“可以委派给专家智能体”改成“必须委派”之后，每张工单成本的增幅"
+      },
+      "src": "https://claude.dev/blog/unhobbling-agent-harnesses/"
+    },
+    {
+      "value": "16 agents, ~$20,000",
+      "label": {
+        "en": "to write a 100,000-line Rust C compiler that builds Linux 6.9 on x86, ARM and RISC-V, over nearly 2,000 sessions",
+        "zh": "16 个并行 Claude、近 2,000 个会话，写出一个 10 万行、能在 x86、ARM 和 RISC-V 上编译 Linux 6.9 的 Rust 版 C 编译器"
+      },
+      "src": "https://www.anthropic.com/engineering/building-c-compiler"
+    }
+  ],
+  "plain": {
+    "en": "A subagent is a second Claude that the main Claude starts for one job. It gets its own fresh context window, does the work with its own tool calls, and hands back only a summary. The thousands of lines it read never enter your main conversation.\n\nExample: you ask \"where do we validate user input?\". Instead of grepping and opening forty files in your session, Claude sends the built-in Explore subagent. Explore searches, reads excerpts, and returns a paragraph with file paths. Your context grows by that paragraph, not by forty files.\n\nThat one mechanism explains both the benefit and the cost. The benefit: parallel work, a clean context for each piece, and a reviewer that has not seen how the code was written. The cost: every subagent sends its own requests, so token use multiplies, and a fresh subagent must rediscover context your session already had, which can make it slower than doing the job yourself. By default it is the same model, or a smaller one, on the same task. You get more hands and fresh eyes, not more intelligence.\n\nAbove single subagents sit larger shapes: forks that start with a copy of the conversation, agent teams of peer sessions that message each other, and dynamic workflows, where a script coordinates dozens to hundreds of agents.",
+    "zh": "子智能体（subagent）是主 Claude 为某一项任务启动的另一个 Claude。它有自己全新的上下文窗口，用自己的工具调用完成工作，最后只交回一份摘要。它读过的成千上万行内容，永远不会进入你的主对话。\n\n举例：你问“我们在哪里校验用户输入？”。Claude 不在你的会话里 grep、打开四十个文件，而是派出内置的 Explore 子智能体。Explore 搜索、读片段，然后交回一段带文件路径的说明。你的上下文只增加了这一段，而不是四十个文件。\n\n这一个机制同时解释了好处和代价。好处是：可以并行；每一块工作都有干净的上下文；还能有一个没看过代码是怎么写出来的审查者。代价是：每个子智能体都会发出自己的请求，token 消耗成倍增加；而且全新的子智能体得重新摸清你的会话早已掌握的上下文，有时反而比你自己做更慢。默认情况下，它是同一个模型（或更小的模型）在做同一件事。你得到的是更多人手和一双新眼睛，而不是更高的智力。\n\n在单个子智能体之上，还有更大的形态：从对话副本出发的分叉（fork）、彼此直接通信的智能体团队（agent teams），以及由脚本协调几十到上百个智能体的动态工作流（dynamic workflows）。"
+  },
+  "inside": {
+    "en": "**1. The hand-off.** Claude calls the Agent tool with a `subagent_type` and a prompt it writes. A non-fork subagent starts with:\n\n- its own system prompt (the agent definition's body), not Claude Code's\n- the delegation message, which is all it knows about your conversation\n- your CLAUDE.md hierarchy and a git status snapshot, except for built-in Explore and Plan, which skip both to stay fast and cheap\n- the full content of any skills named in its `skills` field\n\nIt does not see your history, the files already read, or skills already invoked. If a rule must reach it (\"ignore `vendor/`\"), the delegation prompt has to restate it. When it finishes, only its final message returns; its tool calls stay in its own transcript.\n\n**2. Built-ins.**\n\n| Agent | Tools | Used for |\n|---|---|---|\n| Explore | read-only: no Edit, Write, NotebookEdit | search; Claude sets thoroughness to quick, medium or very thorough |\n| Plan | read-only | research for plan mode |\n| general-purpose | every tool available to subagents | multi-step work that explores and edits |\n\nExplore shipped in 2.0.17 \"powered by Haiku\". Today it runs on the parent conversation's model, or on Opus when the parent runs Fable on a Claude subscription.\n\n**3. Custom subagents.** A Markdown file in `.claude/agents/` or `~/.claude/agents/`. Only `name` and `description` are required. Optional fields include `tools`, `disallowedTools`, `model` (`sonnet`, `opus`, `haiku`, `fable`, a full ID, or `inherit`), `permissionMode`, `maxTurns`, `skills`, `mcpServers`, `hooks`, `memory`, `effort`, `isolation: worktree`, `background` and `omitClaudeMd`. Claude picks whom to delegate to from the `description`. Descriptions cost context in every session: past 15,000 tokens combined, Claude Code warns at startup.\n\n**4. Forks.** A fork inherits the whole conversation, plus the same system prompt, tools and model. Because the prefix is identical, its first request reuses the parent's prompt cache, so it costs less than a fresh subagent for work that needs the same context. Start one with `/subtask <task>`; fork mode is on by default. A fork cannot spawn further forks.\n\n**5. Background and worktrees.** Subagents Claude spawns from the main conversation start in the background. Their permission prompts surface in your session, labelled with the agent's name. `isolation: worktree` gives an agent its own git worktree so parallel edits do not collide; Claude Code can remove it if nothing changed.\n\n**6. Limits.** At least 20 subagents can run at once (`CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`). Nesting stops three layers below the main conversation (`CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH`). There is no cap on the total spawned in a session.\n\n**7. Bigger shapes.**\n\n- **Agent teams** (experimental, `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1`): a lead session plus teammates, each its own Claude instance, that message each other and share a task list. The cost docs put teams at about 7× the tokens of a standard session when teammates run in plan mode.\n- **Dynamic workflows**: Claude writes a JavaScript file and a runtime runs it in the background. `agent(prompt, opts)` spawns one subagent; options include `schema` (validated JSON back), `model`, `isolation` (`worktree` or `remote`) and `agentType`. `parallel()` fans out and waits for all; `pipeline()` streams each item through every stage. Intermediate results live in script variables, not in Claude's context, and an interrupted run resumes in the same session. Since 2.1.219 the default size guideline is medium: fewer than 15 agents.",
+    "zh": "**1. 交接。** Claude 调用 Agent 工具，带上一个 `subagent_type` 和它自己写的提示。非分叉的子智能体启动时拿到的是：\n\n- 它自己的系统提示词（智能体定义文件的正文），而不是 Claude Code 的\n- 委派消息，这是它对你的对话所知道的全部\n- 你的 CLAUDE.md 层级和一份 git 状态快照；内置的 Explore 和 Plan 例外，两者都跳过，以保持快速、便宜\n- `skills` 字段里列出的技能的完整内容\n\n它看不到你的对话历史、已经读过的文件、已经调用过的技能。某条规则必须传给它时（比如“忽略 `vendor/`”），得在委派提示里重新写一遍。它完成后只返回最后一条消息；它的工具调用都留在它自己的记录里。\n\n**2. 内置子智能体。**\n\n| 智能体 | 工具 | 用途 |\n|---|---|---|\n| Explore | 只读：没有 Edit、Write、NotebookEdit | 搜索；Claude 会指定彻底程度：quick、medium 或 very thorough |\n| Plan | 只读 | 为计划模式（plan mode）做调研 |\n| general-purpose | 子智能体可用的全部工具 | 既要探索又要修改的多步骤工作 |\n\nExplore 在 2.0.17 推出时“由 Haiku 驱动”。现在它跟随父对话的模型；父对话使用 Fable 且走 Claude 订阅时，它跑在 Opus 上。\n\n**3. 自定义子智能体。** 放在 `.claude/agents/` 或 `~/.claude/agents/` 里的一个 Markdown 文件。只有 `name` 和 `description` 是必填的。可选字段包括 `tools`、`disallowedTools`、`model`（`sonnet`、`opus`、`haiku`、`fable`、完整模型 ID 或 `inherit`）、`permissionMode`、`maxTurns`、`skills`、`mcpServers`、`hooks`、`memory`、`effort`、`isolation: worktree`、`background` 和 `omitClaudeMd`。Claude 根据 `description` 决定委派给谁。这些描述每次会话都占上下文：所有自定义描述加起来超过 15,000 token，启动时就会警告。\n\n**4. 分叉（fork）。** 分叉继承整个对话，以及相同的系统提示词、工具和模型。因为前缀完全一致，它的第一次请求会复用父对话的提示缓存（prompt cache），所以对需要相同上下文的工作来说，它比全新的子智能体便宜。用 `/subtask <任务>` 启动；分叉模式默认开启。分叉不能再分叉。\n\n**5. 后台与工作树。** Claude 从主对话派出的子智能体默认在后台运行。它们的权限请求会出现在你的会话里，并标明是哪个智能体在请求。`isolation: worktree` 给智能体一个独立的 git 工作树，并行修改互不冲突；如果没有任何改动，Claude Code 可以把它删掉。\n\n**6. 限制。** 同时运行的子智能体至少可以有 20 个（`CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`）。嵌套最多到主对话下方三层（`CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH`）。一个会话里派出的总数没有上限。\n\n**7. 更大的形态。**\n\n- **智能体团队**（实验功能，`CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1`）：一个主导会话加若干队友，每个队友都是独立的 Claude 实例，彼此直接发消息，并共享一个任务列表。成本文档给出的数字是：队友在计划模式下运行时，团队消耗的 token 约为标准会话的 7 倍。\n- **动态工作流**：Claude 写一个 JavaScript 文件，由运行时在后台执行。`agent(prompt, opts)` 派出一个子智能体，选项包括 `schema`（返回经过校验的 JSON）、`model`、`isolation`（`worktree` 或 `remote`）和 `agentType`。`parallel()` 并行展开并等待全部完成；`pipeline()` 让每个条目依次流过每个阶段。中间结果存在脚本变量里，而不是 Claude 的上下文里；中断的运行可以在同一会话里续跑。从 2.1.219 起，默认规模建议是 medium：少于 15 个智能体。"
+  },
+  "why": {
+    "en": "Subagents exist because one context window degrades as it fills. The research-system post frames search as compression: subagents explore in parallel, each in its own window, and condense only the most important tokens for the lead. With an Opus 4 lead and Sonnet 4 subagents, the system beat single-agent Opus 4 by 90.2%. The deeper finding: on BrowseComp, token usage alone explained 80% of the performance variance. Multi-agent systems mostly work because they let a task spend more tokens than one window holds. That is also the bill: about 4× chat tokens for an agent, about 15× for a multi-agent system.\n\nThe dynamic-workflows post names three failures of long single-window work: **agentic laziness** (declaring done at 35 of 50 review items), **self-preferential bias** (judging your own findings kindly) and **goal drift** (losing \"don't do X\" constraints across lossy compactions). Separate agents with focused goals counter all three. Read the six patterns that way: loop until done and fan-out-and-synthesize against laziness; adversarial verification, generate-and-filter and tournament against self-preference; classify-and-act and a script that holds the plan against drift.\n\nParallelism only pays when the work splits. In the C compiler project, 16 Claudes claimed tasks with lock files in `current_tasks/`, with no orchestrator, and each fixed a different failing test. On the Linux kernel, one giant task, every agent hit the same bug and overwrote the others' fixes, until GCC was used as an oracle to split the work by file.\n\nThe defaults moved as models improved. Early research agents spawned 50 subagents for simple queries, so prompts carried hard scaling rules. The December 2026 unhobbling post reverses that: Claude now delegates without being told, a single agent with skills often outperformed a pre-defined team of specialists, and mandatory delegation raised cost about 55%. For the 1,000-agent Fermat's Last Theorem team, Anthropic gave agents a shared SQL database and let the lead design its tables.",
+    "zh": "子智能体之所以存在，是因为单个上下文窗口越满越差。多智能体研究系统那篇文章把搜索看作压缩：子智能体各用自己的窗口并行探索，只把最重要的 token 浓缩给主智能体。用 Opus 4 做主智能体、Sonnet 4 做子智能体，这个系统比单智能体 Opus 4 高出 90.2%。更深的发现是：在 BrowseComp 上，仅 token 用量一项就解释了 80% 的性能差异。多智能体系统之所以有效，主要是因为它让一个任务能花掉超过单个窗口容量的 token。这也正是账单：单个智能体约为聊天的 4 倍 token，多智能体系统约为 15 倍。\n\n动态工作流那篇文章点出了长时间单窗口工作的三种失败：**智能体偷懒**（agentic laziness，审查 50 项只做了 35 项就宣布完成）、**自我偏好偏差**（self-preferential bias，评判自己的结论时手下留情）和**目标漂移**（goal drift，经过有损的压缩后丢掉了“不要做 X”之类的约束）。目标聚焦、上下文分离的多个智能体能同时对付这三种失败。可以这样理解六种模式：“循环直到完成”和“扇出再汇总”对付偷懒；“对抗式验证”“生成再过滤”和“锦标赛”对付自我偏好；“分类后行动”以及由脚本掌握计划，对付漂移。\n\n只有工作能拆开，并行才划算。在 C 编译器项目里，16 个 Claude 没有任何调度智能体，靠在 `current_tasks/` 里写锁文件认领任务，各自修不同的失败测试。到了 Linux 内核这一个巨型任务，每个智能体都撞上同一个 bug，还互相覆盖修复，直到用 GCC 作为参照（oracle），把工作按文件拆开。\n\n默认做法随着模型进步而变化。早期的研究智能体会为简单问题派出 50 个子智能体，所以提示里要写死规模规则。2026 年 12 月的 unhobbling 文章把这一点反了过来：Claude 现在无需提示就会委派；单个智能体配合技能，常常胜过预先定义好的专家子智能体团队；强制委派让成本上升约 55%。在 1,000 个智能体参与的费马大定理形式化项目里，Anthropic 只给了智能体一个共享的 SQL 数据库，表怎么设计交给主智能体决定。"
+  },
+  "rule": {
+    "en": "Delegate when the work is independent, would flood your context, or needs eyes that did not write it, and split it by the context each piece needs; never make delegation mandatory or carve agents into fixed roles.",
+    "zh": "当工作彼此独立、会淹没你的上下文、或需要一个没参与编写的人来审查时才委派，并按每块工作需要的上下文来拆分；不要强制委派，也不要把智能体划成固定角色。"
+  },
+  "trap": {
+    "en": "The common mistake is an org chart of agents: a planner, an architect, a test writer and a reviewer, each invoked automatically on every task. It looks rigorous. In practice each specialist starts cold, re-reads files the main agent already read, and returns a summary the main agent often re-checks anyway.\n\nThat is what the support-desk benchmark in the unhobbling post measured. A must-delegate rule made the specialist run its own lookups while Claude looked up the same order again, and cost per ticket rose about 55%. A reviewer checking every tool call raised cost about 89% and did not improve accuracy.\n\nIt happens because roles feel like process, and process feels safe. They also helped older models that managed context poorly.\n\nInstead, make specialists available with short, clear descriptions and let Claude decide. Split by context, not job title: one agent per independent file, claim or failing test. Save review for finished work, done by an agent that did not write it.",
+    "zh": "最常见的错误是给智能体搭一张组织架构图：规划师、架构师、测试编写者、审查者，每个任务都自动调用一遍。看上去很严谨。实际上每个专家都是冷启动，重读主智能体早已读过的文件，交回的摘要主智能体往往还要再核对一遍。\n\nunhobbling 文章里的客服工单基准测的正是这个。一条“必须委派”的规则让专家智能体自己去查询，而 Claude 还是把同一张订单又查了一遍，每张工单成本上升约 55%。让审查者检查每一次工具调用，成本上升约 89%，准确率没有提高。\n\n之所以会这样，是因为角色看起来像流程，而流程让人安心。而且对不擅长管理上下文的老模型来说，角色分工确实有帮助。\n\n正确做法：把专家智能体放在那里，配上简短清楚的描述，让 Claude 自己决定。按上下文拆分，而不是按职位拆分：每个独立的文件、每条待核实的说法、每个失败的测试各派一个智能体。审查留给已完成的工作，并交给没写过这段代码的智能体。"
+  },
+  "analogy": {
+    "en": "Picture a senior engineer with a bench of contractors. The engineer (main agent) holds the whole project in mind. For a side job, say \"find every place we parse dates\", she writes a brief (the delegation prompt) and hands it to a contractor (subagent) with a blank notebook (fresh context window). The contractor reads hundreds of files and comes back with one page (the summary). A contractor who sat in on every meeting (a fork) needs no brief. Several contractors on separate copies of the code (worktrees) can work at once. A written schedule that dispatches contractors without the engineer in the loop is a workflow script.",
+    "zh": "想象一位资深工程师手下有一批外包。工程师（主智能体）脑子里装着整个项目。遇到支线任务，比如“找出所有解析日期的地方”，她写一份任务说明（委派提示），交给一个外包（子智能体），外包拿着一本空白笔记本（全新的上下文窗口）去干活。外包读了几百个文件，回来只交一页纸（摘要）。一个从头到尾参加了所有会议的外包（分叉）不需要任务说明。几个外包各自在代码的独立副本（工作树）上，可以同时开工。一份不需要工程师参与、自动派活的书面排期，就是工作流脚本。"
+  },
+  "analogyBreaks": {
+    "en": "Real contractors bring skills the engineer lacks. A subagent is usually the same model or a smaller one, so it adds hands and fresh eyes, not expertise. A contractor can also ask a quick follow-up question; a subagent knows only its brief, so a vague brief fails quietly.",
+    "zh": "真正的外包会带来工程师没有的技能。子智能体通常是同一个模型或更小的模型，增加的是人手和新视角，而不是专业能力。外包还能随口追问一句；子智能体只知道任务说明里写的东西，说明写得含糊，它就会悄无声息地做偏。"
+  },
+  "timeline": [
+    {
+      "date": "2025-04-18",
+      "ver": "0.2.74",
+      "en": "The Task tool can now write files and run bash. Subagents go from read-only searchers to workers that can change things.",
+      "zh": "Task 工具可以写文件、运行 bash 了。子智能体从只读的搜索者，变成能动手改东西的工作者。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2025-06-13",
+      "ver": "",
+      "en": "\"How we built our multi-agent research system\": +90.2% over a single agent, at about 15× chat tokens. Orchestrator-worker becomes the reference shape, with search framed as compression.",
+      "zh": "《我们如何构建多智能体研究系统》：比单智能体高 90.2%，代价约为聊天 15 倍的 token。“调度者-工作者”成为参考形态，搜索被看作压缩。",
+      "src": "https://www.anthropic.com/engineering/multi-agent-research-system"
+    },
+    {
+      "date": "2025-07-24",
+      "ver": "1.0.60",
+      "en": "Custom subagents: run `/agents` to create specialists with their own prompt, tools and model. 2.0.0 (2025-09-29) added the `--agents` flag to define them as JSON at launch, for scripts and CI.",
+      "zh": "自定义子智能体：运行 `/agents` 创建拥有独立提示词、工具和模型的专家。2.0.0（2025-09-29）新增 `--agents` 参数，可在启动时用 JSON 定义它们，方便脚本和 CI。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2025-10-15",
+      "ver": "2.0.17",
+      "en": "Explore subagent, \"powered by Haiku\", searches the codebase to save main context. 2.0.28 (2025-10-27) added the Plan subagent for plan mode. Delegation becomes something Claude does by default.",
+      "zh": "推出 Explore 子智能体，“由 Haiku 驱动”，替主上下文搜索代码库。2.0.28（2025-10-27）又为计划模式加入 Plan 子智能体。委派从此成为 Claude 的默认行为。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2025-12-05",
+      "ver": "2.0.60",
+      "en": "Background agents: subagents run while you keep working. Waiting stops being the price of delegation.",
+      "zh": "后台智能体：子智能体运行时你可以继续工作。委派不再意味着干等。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-02-05",
+      "ver": "2.1.32",
+      "en": "Agent teams ship as a token-intensive research preview behind `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1`. The same day, the C compiler post shows 16 parallel Claudes coordinating through git lock files.",
+      "zh": "智能体团队以研究预览形式发布，消耗 token 较多，需设置 `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1`。同一天，C 编译器那篇文章展示了 16 个并行 Claude 通过 git 锁文件协作。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-02-19",
+      "ver": "2.1.49",
+      "en": "Subagents support `isolation: \"worktree\"`; 2.1.50 lets agent definitions declare it. Parallel agents can edit the same repo without overwriting each other.",
+      "zh": "子智能体支持 `isolation: \"worktree\"`；2.1.50 允许在智能体定义里直接声明。并行的智能体可以改同一个仓库而不互相覆盖。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-05-28",
+      "ver": "2.1.154",
+      "en": "Dynamic workflows: Claude writes a script that orchestrates tens to hundreds of agents in the background, viewed with `/workflows`. The plan moves out of Claude's context and into code.",
+      "zh": "动态工作流：Claude 编写脚本，在后台调度几十到上百个智能体，用 `/workflows` 查看。计划从 Claude 的上下文里搬进了代码。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-09-14",
+      "ver": "2.1.271",
+      "en": "Workflows pause when you hit your usage limit and continue automatically when it resets, instead of dropping agents. Long fleets become something you can leave running.",
+      "zh": "工作流在触及用量上限时暂停，额度恢复后自动继续，而不是丢掉智能体。长时间运行的集群从此可以放心挂着。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-12-08",
+      "ver": "",
+      "en": "\"Unhobbling agent harnesses\": avoid mandatory delegation (+55% cost) and fixed roles that mirror an org chart; divide work by the context each part needs. Two days later, 2.1.345 let Claude decide whether plan mode uses Explore and Plan.",
+      "zh": "《给智能体框架松绑》：避免强制委派（成本 +55%）和照搬组织架构的固定角色；按每部分需要的上下文来分工。两天后，2.1.345 改为由 Claude 自己决定计划模式是否使用 Explore 和 Plan。",
+      "src": "https://claude.dev/blog/unhobbling-agent-harnesses/"
+    }
+  ],
+  "doNow": [
+    {
+      "title": {
+        "en": "Push a noisy job out of your context",
+        "zh": "把嘈杂的任务移出你的上下文"
+      },
+      "body": {
+        "en": "Test output is the classic case: thousands of lines you read once. The subagent absorbs them and you get only the failures.",
+        "zh": "测试输出是典型例子：成千上万行，只看一次。让子智能体吸收这些内容，你只拿到失败项。"
+      },
+      "code": "Use a subagent to run the full test suite and report only the failing tests with their error messages.",
+      "codeZh": "用一个子智能体跑完整的测试套件，只汇报失败的测试及其错误信息。"
+    },
+    {
+      "title": {
+        "en": "Get a reviewer that did not write the code",
+        "zh": "找一个没写过这段代码的审查者"
+      },
+      "body": {
+        "en": "`/code-review` reviews your diff in a fresh subagent that has not seen your conversation, which avoids self-preferential bias. Run it once on finished work, not after every step.",
+        "zh": "`/code-review` 会在一个没看过你这段对话的全新子智能体里审查 diff，从而避开自我偏好偏差。对完成的工作跑一次就好，不要每一步都跑。"
+      },
+      "code": "/code-review"
+    },
+    {
+      "title": {
+        "en": "Fork instead of writing a brief",
+        "zh": "用分叉代替写任务说明"
+      },
+      "body": {
+        "en": "When the side task needs everything you have discussed, a fork inherits the conversation and reuses its prompt cache. It runs in the background while you keep going.",
+        "zh": "支线任务需要你们讨论过的全部内容时，分叉会继承整个对话并复用提示缓存。它在后台运行，你可以继续手头的事。"
+      },
+      "code": "/subtask draft unit tests for the parser changes so far",
+      "codeZh": "/subtask 为目前为止的解析器改动起草单元测试"
+    },
+    {
+      "title": {
+        "en": "Define one narrow, read-only specialist",
+        "zh": "定义一个职责单一、只读的专家"
+      },
+      "body": {
+        "en": "Save as `.claude/agents/bilingual-checker.md`. A precise description tells Claude when it fits; read-only tools and a small model keep it cheap. It is offered, not mandated.",
+        "zh": "存为 `.claude/agents/bilingual-checker.md`。准确的描述让 Claude 知道什么时候该用它；只读工具加小模型让它保持便宜。它是“可用”，而不是“必须用”。"
+      },
+      "code": "---\nname: bilingual-checker\ndescription: Checks content/**/*.json pages for en/zh parity and valid JSON. Use after editing content pages.\ntools: Read, Grep, Bash\nmodel: haiku\n---\n\nFor each file you are given:\n1. Run node -e \"JSON.parse(require('fs').readFileSync(process.argv[1],'utf8'))\" on it.\n2. Check every text field has both en and zh, with the same numbers, versions and dates.\nReport mismatches by field path. Do not edit files."
+    },
+    {
+      "title": {
+        "en": "Run a quick verification workflow",
+        "zh": "跑一个快速的核查工作流"
+      },
+      "body": {
+        "en": "One agent per claim is fan-out plus adversarial verification. Cap the size so the token bill matches the value of the check.",
+        "zh": "每条说法派一个智能体，就是“扇出”加“对抗式验证”。限定规模，让 token 开销和这次核查的价值相称。"
+      },
+      "code": "Use a quick workflow: extract every number, version and date from content/loop/*.json, give each claim to its own agent to check against the source the page cites, and report only the claims that fail. Keep it under 15 agents.",
+      "codeZh": "用一个快速工作流：从 content/loop/*.json 中提取所有数字、版本号和日期，每条说法交给一个独立的智能体，对照页面引用的来源核实，只汇报核实失败的说法。控制在 15 个智能体以内。"
+    }
+  ],
+  "yours": {
+    "project": "aiimplementation",
+    "en": "Your global rule `~/.claude/rules/agents.md` tells Claude to call the planner, code-reviewer, tdd-guide and architect agents \"without user prompt\", and to \"always\" run independent work as parallel agents. Your code-reviewer agent's description adds that it must be used for all code changes. That is mandatory delegation with fixed roles, the pattern the unhobbling post measured: requiring delegation raised cost per ticket about 55%, and a reviewer on every step about 89% with no accuracy gain. Because it is a user-level rule, it loads into every project.\n\nThis site's rebuild shows the better shape. Eight independent concept pages went to four parallel subagents, two each. Each got a clean context, the same spec, and a fixed JSON schema as the hand-off format, while the main agent built the design system and then reviewed every page. The split followed context (each page needs different sources), not job titles.\n\nRewrite the rule as an offer: \"Specialist agents are available. Delegate when work is independent, would flood the context, or needs a reviewer who did not write it. Do small changes directly.\"",
+    "zh": "你的全局规则 `~/.claude/rules/agents.md` 要求 Claude “无需用户提示”就调用 planner、code-reviewer、tdd-guide 和 architect 智能体，并且对独立操作“务必”使用并行智能体。你的 code-reviewer 智能体描述里还写着“必须用于所有代码变更”。这就是固定角色加强制委派，正是 unhobbling 文章测量过的模式：强制委派让每张工单成本上升约 55%，每一步都安排审查者让成本上升约 89%，准确率却没有提高。因为它是用户级规则，所以会加载进每一个项目。\n\n这个网站的重建展示了更好的做法。八个互相独立的概念页交给四个并行子智能体，每个负责两页。每个子智能体都有干净的上下文、同一份规范，以及固定的 JSON 结构作为交接格式；与此同时，主智能体搭建设计系统，之后逐页审查。拆分依据是上下文（每页需要不同的资料），而不是职位。\n\n把这条规则改写成“提供”而不是“强制”：“专家智能体可供使用。工作彼此独立、会淹没上下文、或需要一个没写过代码的审查者时再委派。小改动直接做。”"
+  },
+  "check": [
+    {
+      "q": {
+        "en": "A subagent reads 40 files and returns a 200-word summary. What did your main context pay, and what did your usage pay?",
+        "zh": "一个子智能体读了 40 个文件，交回 200 字的摘要。你的主上下文付出了什么？你的用量付出了什么？"
+      },
+      "a": {
+        "en": "The main context grew only by the delegation prompt and the summary. Usage still paid for every request the subagent made while reading all 40 files, against the same limits as your main conversation.",
+        "zh": "主上下文只增加了委派提示和摘要。但用量仍要为子智能体读这 40 个文件时发出的每一次请求买单，并且计入和主对话相同的额度。"
+      }
+    },
+    {
+      "q": {
+        "en": "Why did 16 parallel agents make fast progress on the compiler test suite but stall on the Linux kernel?",
+        "zh": "为什么 16 个并行智能体在编译器测试套件上进展很快，到 Linux 内核却卡住了？"
+      },
+      "a": {
+        "en": "Failing tests were independent, so each agent took a different one. The kernel was one task: every agent hit the same bug and overwrote the others' fixes, until a GCC oracle split the work into separate files.",
+        "zh": "失败的测试彼此独立，每个智能体各挑一个。内核却是一个整体任务：所有智能体都撞上同一个 bug，还互相覆盖修复，直到用 GCC 作参照把工作拆成一个个文件。"
+      }
+    },
+    {
+      "q": {
+        "en": "When is a fork the better choice than a fresh subagent, and when is it the worse one?",
+        "zh": "什么时候分叉比全新的子智能体更合适？什么时候反而更差？"
+      },
+      "a": {
+        "en": "Better when the task needs most of what the conversation already holds: no brief to write, and the first request reuses the parent's cache. Worse for review, because a fork has seen how the code was written and inherits the same blind spots.",
+        "zh": "任务需要对话里已有的大部分内容时，分叉更合适：不用写任务说明，第一次请求还能复用父对话的缓存。做审查时分叉更差，因为它看过代码是怎么写出来的，继承了同样的盲点。"
+      }
+    }
+  ],
+  "sources": [
+    {
+      "t": "Create custom subagents (docs)",
+      "u": "https://code.claude.com/docs/en/sub-agents",
+      "k": "docs"
+    },
+    {
+      "t": "How Claude Code works (docs)",
+      "u": "https://code.claude.com/docs/en/how-claude-code-works",
+      "k": "docs"
+    },
+    {
+      "t": "Orchestrate teams of Claude Code sessions (docs)",
+      "u": "https://code.claude.com/docs/en/agent-teams",
+      "k": "docs"
+    },
+    {
+      "t": "Orchestrate subagents at scale with dynamic workflows (docs)",
+      "u": "https://code.claude.com/docs/en/workflows",
+      "k": "docs"
+    },
+    {
+      "t": "Manage costs (docs)",
+      "u": "https://code.claude.com/docs/en/costs",
+      "k": "docs"
+    },
+    {
+      "t": "Best practices for Claude Code (docs)",
+      "u": "https://code.claude.com/docs/en/best-practices",
+      "k": "docs"
+    },
+    {
+      "t": "How we built our multi-agent research system (Anthropic Engineering, 2025-06-13)",
+      "u": "https://www.anthropic.com/engineering/multi-agent-research-system",
+      "k": "post"
+    },
+    {
+      "t": "Building a C compiler with parallel Claudes (Anthropic Engineering, 2026-02-05)",
+      "u": "https://www.anthropic.com/engineering/building-c-compiler",
+      "k": "post"
+    },
+    {
+      "t": "A harness for every task: dynamic workflows in Claude Code (2026-06-02)",
+      "u": "https://claude.dev/blog/a-harness-for-every-task-dynamic-workflows-in-claude-code/",
+      "k": "blog"
+    },
+    {
+      "t": "Unhobbling agent harnesses (2026-12-08)",
+      "u": "https://claude.dev/blog/unhobbling-agent-harnesses/",
+      "k": "blog"
+    },
+    {
+      "t": "Claude Code CHANGELOG",
+      "u": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md",
+      "k": "changelog"
+    }
+  ],
+  "related": [
+    "context-window",
+    "verification",
+    "the-loop"
+  ]
+}

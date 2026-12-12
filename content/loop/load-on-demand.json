@@ -1,0 +1,307 @@
+{
+  "id": "load-on-demand",
+  "order": 4,
+  "title": {
+    "en": "Load on demand: skills and progressive disclosure",
+    "zh": "按需加载：技能与渐进式披露"
+  },
+  "hook": {
+    "en": "Keep a table of contents in context, not the library: Claude sees names and descriptions and opens full text only when a task needs it.",
+    "zh": "上下文里放目录，不放整座图书馆：Claude 只看到名称和描述，等任务需要时才打开全文。"
+  },
+  "readMinutes": 12,
+  "lastChecked": "2026-12-12",
+  "numbers": [
+    {
+      "value": "80%+",
+      "label": {
+        "en": "of Claude Code's system prompt removed for Claude 5 generation models, with no measurable loss on coding evals; verification and code review moved into skills",
+        "zh": "为 Claude 5 代模型删掉的 Claude Code 系统提示词比例，编码评测无可测损失；验证和代码审查被移进了技能"
+      },
+      "src": "https://claude.dev/blog/the-new-rules-of-context-engineering-for-claude-5-generation-models/"
+    },
+    {
+      "value": "85%",
+      "label": {
+        "en": "fewer tokens with the Tool Search Tool: about 77K before any work down to about 8.7K",
+        "zh": "使用 Tool Search Tool 后减少的 token：开工前从约 77K 降到约 8.7K"
+      },
+      "src": "https://www.anthropic.com/engineering/advanced-tool-use"
+    },
+    {
+      "value": "5,000 / 25,000",
+      "label": {
+        "en": "tokens of each invoked skill body re-attached after compaction / total budget for all of them",
+        "zh": "压缩后每个已调用技能正文重新附上的 token 上限 / 所有技能合计预算"
+      },
+      "src": "https://code.claude.com/docs/en/skills"
+    },
+    {
+      "value": "1,536",
+      "label": {
+        "en": "characters: cap on each skill's description plus when_to_use in the always-loaded listing",
+        "zh": "字符：常驻技能列表里每个技能 description 加 when_to_use 的长度上限"
+      },
+      "src": "https://code.claude.com/docs/en/skills"
+    }
+  ],
+  "plain": {
+    "en": "**Progressive disclosure** means: load a short index up front, and fetch the details only when they are needed. Claude already treats code this way. It does not read your whole repo at startup; it globs and greps, then opens the files that matter.\n\nSkills apply the same idea to instructions. At startup Claude sees only each skill's name and description; in the docs' example session, all skill descriptions together cost 450 tokens. When your request matches a description, Claude reads that skill's `SKILL.md`. If the skill points to a reference file or a script, Claude reads or runs it only at that step.\n\nOther parts of Claude Code work the same way. MCP tools appear as names; their full schemas load through `ToolSearch` when Claude needs one. A rule in `.claude/rules/` with `paths:` loads only when Claude touches a matching file. A CLAUDE.md in a subdirectory loads when Claude works in that subdirectory.\n\nExample: a deploy skill with a 300-line runbook costs a line or two of description on a day you only edit page copy. Compare that with CLAUDE.md and rules without `paths:`. They load into every session and are re-sent on every turn, whatever the task.",
+    "zh": "**渐进式披露（progressive disclosure）**的意思是：先加载一份简短的索引，细节等需要时再取。Claude 对代码本来就是这么做的：启动时并不读整个仓库，而是先 glob、grep，再打开真正相关的文件。\n\n技能（skills）把同样的思路用在指令上。启动时 Claude 只看到每个技能的名称和描述；在文档示例会话里，所有技能描述加起来只有 450 token。当你的请求匹配某个描述，Claude 才读取该技能的 `SKILL.md`。如果技能指向某个参考文件或脚本，Claude 也只在走到那一步时才去读或运行它。\n\nClaude Code 的其他部分也是这样。MCP 工具只以名称出现，需要时才通过 `ToolSearch` 加载完整 schema。`.claude/rules/` 里带 `paths:` 的规则，只在 Claude 碰到匹配文件时加载。子目录里的 CLAUDE.md，在 Claude 进入该子目录工作时才加载。\n\n举个例子：一个带 300 行操作手册的部署技能，在你只改页面文案的那天，只占一两行描述。对比 CLAUDE.md 和没有 `paths:` 的规则：不管什么任务，它们每个会话都加载，每一轮都重发。"
+  },
+  "inside": {
+    "en": "**Skills have three levels.**\n\n| Level | What | When it enters context | Limits |\n|---|---|---|---|\n| 1 | `name` + `description` (+ `when_to_use`) | Session start, re-sent every turn | 1,536 characters per entry; the whole listing has a budget that scales with the context window |\n| 2 | `SKILL.md` body | When you type `/name` or Claude invokes the skill | Stays in the conversation on later turns; keep it under 500 lines |\n| 3 | Bundled files and scripts | Only when Claude reads or runs them | A script runs without its code entering context; only its output does |\n\n**The mechanics that matter:**\n\n1. **Listing budget.** Since 2.1.32 the listing budget scales with the window (it shipped at 2%; the current docs say 1%, set by `skillListingBudgetFraction`). Every skill name always appears. When the listing overflows, descriptions of the skills you invoke least are dropped first, and those skills lose the keywords Claude matches on. `/doctor` estimates the listing cost; `/skill-doctor` finds unused skills.\n2. **Who can invoke.** `disable-model-invocation: true` removes the description from context entirely; only you can run it with `/name`. Use it for side effects like `/deploy`. `user-invocable: false` is the opposite: Claude-only background knowledge.\n3. **Lifecycle.** The rendered `SKILL.md` enters as one message and stays. Claude Code does not re-read the file on later turns. If Claude invokes it again with identical content, it adds a short \"already loaded\" note, not a second copy. After compaction, the most recent invocation of each skill is re-attached: first 5,000 tokens each, 25,000 total, newest first. Truncation keeps the start, so put the critical instructions at the top.\n4. **`context: fork`.** The skill runs in a new subagent with `SKILL.md` as its prompt. It does not see your conversation, and only the result comes back. Since 2.1.218 forked skills run in the background by default.\n5. **Deferred tools.** MCP tool definitions are deferred by default. Only names and server instructions sit in context; Claude calls `ToolSearch` to load a schema before use.\n6. **Path-scoped rules.** A rule with `paths:` frontmatter loads when Claude uses Read, Write or Edit on a matching file, or reads one with `cat` or `head` (Write and Edit trigger since 2.1.288). Patterns in `~/.claude/rules` are relative to the session's primary working directory. A rule without `paths:` loads at launch.\n7. **Nested CLAUDE.md.** Files above the working directory load at launch. A CLAUDE.md in a subdirectory loads once Claude reads, writes or edits a file there.\n8. **What does not help.** `@imports` organize a long CLAUDE.md but do not cut its cost: imported files load with the file that imports them.\n\nOne catch ties these together. On-demand content lands in the message history, so compaction summarizes it away. It comes back only when it is triggered again.",
+    "zh": "**技能分三层。**\n\n| 层级 | 内容 | 何时进入上下文 | 限制 |\n|---|---|---|---|\n| 1 | `name` + `description`（+ `when_to_use`） | 会话启动时，每一轮重发 | 每条 1,536 字符；整个列表有一个随上下文窗口缩放的预算 |\n| 2 | `SKILL.md` 正文 | 你输入 `/name` 或 Claude 调用该技能时 | 之后各轮一直留在对话中；建议控制在 500 行以内 |\n| 3 | 附带的文件和脚本 | 仅在 Claude 读取或运行时 | 脚本运行时代码本身不进上下文，只有输出进来 |\n\n**关键机制：**\n\n1. **列表预算。** 从 2.1.32 起，列表预算随窗口大小缩放（上线时是 2%；当前文档写的是 1%，由 `skillListingBudgetFraction` 设置）。每个技能的名称都会出现。列表超出预算时，最少被调用的技能先丢掉描述，这些技能就失去了 Claude 用来匹配的关键词。`/doctor` 会估算列表开销；`/skill-doctor` 找出没用过的技能。\n2. **谁能调用。** `disable-model-invocation: true` 会把描述完全移出上下文，只有你能用 `/name` 运行。适合有副作用的操作，比如 `/deploy`。`user-invocable: false` 正好相反：只给 Claude 用的背景知识。\n3. **生命周期。** 渲染后的 `SKILL.md` 作为一条消息进入并一直保留。Claude Code 之后不会再读这个文件。如果 Claude 再次调用且内容完全相同，只追加一条“已加载”的短提示，不会再塞一份。压缩后，每个技能最近一次的调用会被重新附上：每个保留前 5,000 token，合计 25,000，从最新的开始。截断保留开头，所以最关键的指令要写在最前面。\n4. **`context: fork`。** 技能在一个新的子智能体里运行，`SKILL.md` 就是它的提示词。它看不到你的对话，只有结果会返回。从 2.1.218 起，fork 技能默认在后台运行。\n5. **延迟加载的工具（deferred tools）。** MCP 工具定义默认延迟加载。上下文里只有名称和服务器说明；Claude 使用前先调用 `ToolSearch` 加载 schema。\n6. **按路径限定的规则。** 带 `paths:` frontmatter 的规则，在 Claude 对匹配文件使用 Read、Write、Edit，或用 `cat`、`head` 读取时加载（Write 和 Edit 从 2.1.288 起也会触发）。`~/.claude/rules` 里的模式相对于会话的主工作目录。没有 `paths:` 的规则在启动时加载。\n7. **子目录 CLAUDE.md。** 工作目录以上的文件在启动时加载。子目录里的 CLAUDE.md，在 Claude 读、写或编辑该目录下的文件时才加载。\n8. **没用的做法。** `@imports` 能让长 CLAUDE.md 更有条理，但不能降低开销：被导入的文件和导入它的文件一起加载。\n\n有一个共同的注意点：按需加载的内容落在消息历史里，所以压缩时会被摘要掉，只有再次触发时才回来。"
+  },
+  "why": {
+    "en": "The rejected alternative is the one Claude Code itself started with: **put it all upfront**. Its system prompt carried detailed code review and verification guidance, needed only sometimes but crucial when needed, plus strong rules like \"default to writing no comments\". The 2026-07-24 post reports that the team removed over 80% of the system prompt for models like Opus 5 and Fable 5 with no measurable loss on coding evaluations. Part of that cut: verification and code review became their own skills, and tools such as the Task tools became deferred, found through `ToolSearch`.\n\nTwo pressures drove it. First, attention is finite (see the context window page): every always-loaded line dilutes the rest. Second, always-loaded guidance collides. The team found requests where the system prompt said \"leave documentation as appropriate\" while a skill said \"DO NOT add comments\". Claude has to reason through the conflict before it can act.\n\nIt works now because models got good at choosing what to load. The 2025-09-29 context engineering post already described Claude Code as a hybrid: CLAUDE.md dropped in up front, glob and grep for everything else just in time. It predicted less human curation as models improved. The 2025-11-24 Tool Search results back this up: Opus 4 went from 49% to 74% on MCP evaluations, and Opus 4.5 from 79.5% to 88.1%.\n\nThe trade-off is triggering. A skill that never fires helps nobody, and the description is the only trigger. That is why the skills post says to write descriptions for the model (\"Trigger on 'babysit'\") and why Anthropic logs skill use with a PreToolUse hook to find skills that undertrigger.",
+    "zh": "被放弃的方案，恰恰是 Claude Code 自己最初的做法：**全部放在开头**。它的系统提示词里有详细的代码审查和验证指南（不常用，但用到时很关键），还有“默认不写注释”这类强规则。2026-07-24 的文章说，团队为 Opus 5、Fable 5 这类模型删掉了 80% 以上的系统提示词，编码评测没有可测的损失。删减的一部分做法是：验证和代码审查变成了独立技能，Task 系列工具等改为延迟加载，通过 `ToolSearch` 找到。\n\n推动它的有两股压力。第一，注意力有限（见上下文窗口一页）：每一行常驻内容都会稀释其他内容。第二，常驻指令会互相冲突。团队发现有的请求里，系统提示词说“酌情留下文档”，某个技能却说“不要添加注释”。Claude 必须先把冲突想清楚才能动手。\n\n现在这样做行得通，是因为模型越来越会挑选该加载什么。2025-09-29 的上下文工程文章就把 Claude Code 描述为混合策略：CLAUDE.md 直接放在开头，其余内容用 glob 和 grep 即时获取，并预言随着模型变强，人工筛选会越来越少。2025-11-24 的 Tool Search 结果也印证了这一点：MCP 评测中 Opus 4 从 49% 提升到 74%，Opus 4.5 从 79.5% 提升到 88.1%。\n\n代价在于触发。一个从不被触发的技能毫无用处，而描述是唯一的触发器。所以技能文章强调要为模型写描述（比如 \"Trigger on 'babysit'\"），Anthropic 也用 PreToolUse hook 记录技能使用情况，找出触发不足的技能。"
+  },
+  "rule": {
+    "en": "Up front, keep only what every task in that scope needs. Turn procedures into skills, file-type conventions into `paths:` rules, and reference material into files a skill points to.",
+    "zh": "开头只放该范围内每个任务都需要的内容。流程做成技能，针对某类文件的约定做成 `paths:` 规则，参考资料做成技能指向的文件。"
+  },
+  "trap": {
+    "en": "**The central repository myth.** The new rules post names it directly: people turn CLAUDE.md or the rules folder into a central repository for every practice they *might* run into, because they fear Claude would not find it otherwise. It looks like a 600-line CLAUDE.md, or a global rules folder that covers testing, security, Git and model choice for every project.\n\nIt happens because always-loaded feels safe, and the cost is invisible. Nothing errors. Each turn simply carries the extra tokens, and the guidance starts to conflict with itself and with skills.\n\nTwo related mistakes:\n- Splitting the file with `@imports` and believing it got cheaper. Imports load at launch with the parent file.\n- Writing a skill description as a human summary (\"A comprehensive tool for...\") so the skill never fires, then moving it back into CLAUDE.md \"because skills don't work\".\n\nInstead, build a tree of files: a short root file of facts and gotchas, `paths:` rules for file-type conventions, and skills with trigger-style descriptions for procedures.",
+    "zh": "**“中央仓库”误区。** 新规则文章直接点了名：很多人把 CLAUDE.md 或 rules 目录当成中央仓库，塞进所有*可能*遇到的实践，因为担心不这样 Claude 就找不到。表现出来就是 600 行的 CLAUDE.md，或者一个全局 rules 目录，对每个项目都覆盖测试、安全、Git 和选模型。\n\n之所以会这样，是因为“常驻”让人觉得安全，而成本看不见。什么也不会报错，只是每一轮都多带一堆 token，指令之间、指令与技能之间也开始互相打架。\n\n两个相关的错误：\n- 用 `@imports` 把文件拆开，以为就省了。被导入的文件会和父文件一起在启动时加载。\n- 把技能描述写成给人看的简介（\"A comprehensive tool for...\"），结果技能从不触发，于是又搬回 CLAUDE.md，“因为技能不好用”。\n\n正确做法是建一棵文件树：一个简短的根文件放事实和坑点，`paths:` 规则放针对某类文件的约定，流程做成技能，并用触发式的描述。"
+  },
+  "analogy": {
+    "en": "Think of a reference librarian at a desk. The card catalog on the desk is the skill listing: one card per book, always there. When a question matches a card, the librarian fetches that book from the stacks (`SKILL.md`). Inside the book, an appendix or a calculator sits on a shelf until a step calls for it (bundled files and scripts). Signs on a room's door only matter once you walk into that room (`paths:` rules, nested CLAUDE.md). The rulebook glued to the desk is CLAUDE.md: read at every question, whether it applies or not.",
+    "zh": "想象一位坐在服务台前的参考馆员。桌上的卡片目录就是技能列表：每本书一张卡，一直摆着。问题和某张卡对上了，馆员才去书库把那本书取来（`SKILL.md`）。书里提到的附录或计算器，放在架子上，直到某一步需要时才拿（附带的文件和脚本）。某个房间门上的告示，只有走进那个房间才有意义（`paths:` 规则、子目录 CLAUDE.md）。粘在服务台上的规章就是 CLAUDE.md：不管用不用得上，每个问题都要先读一遍。"
+  },
+  "analogyBreaks": {
+    "en": "A catalog card is neutral; a skill description is the only trigger, so if its wording does not match the request, the book is never fetched. And fetched books do not go back to the shelf: a loaded skill body stays in context and costs tokens every turn until compaction.",
+    "zh": "卡片目录是中立的；技能描述却是唯一的触发器，措辞对不上请求，书就永远不会被取来。另外，取来的书不会自己放回书架：加载过的技能正文会一直留在上下文里，每一轮都付费，直到压缩。"
+  },
+  "timeline": [
+    {
+      "date": "2025-09-29",
+      "en": "The context engineering post describes Claude Code as a hybrid: CLAUDE.md up front, glob and grep \"just in time\", and names progressive disclosure as letting agents discover context layer by layer.",
+      "zh": "上下文工程文章把 Claude Code 描述为混合策略：CLAUDE.md 放在开头，glob 和 grep “即时”获取，并提出渐进式披露能让智能体一层层发现上下文。",
+      "src": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"
+    },
+    {
+      "date": "2025-10-16",
+      "ver": "2.0.20",
+      "en": "Claude Code adds support for Claude Skills, the same day Anthropic publishes the Agent Skills post with its three levels: metadata, SKILL.md body, bundled files. Instructions become loadable, not resident.",
+      "zh": "Claude Code 支持 Claude Skills，同一天 Anthropic 发布 Agent Skills 文章，提出三层：元数据、SKILL.md 正文、附带文件。指令从常驻变成可按需加载。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2025-11-17",
+      "ver": "2.0.43",
+      "en": "A `skills` frontmatter field lets subagents preload skills. This is the deliberate opposite: a specialist agent gets the full skill content at startup.",
+      "zh": "子智能体新增 `skills` frontmatter 字段，可预加载技能。这是有意的反向设计：专用智能体启动时就拿到技能全文。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2025-11-24",
+      "en": "The advanced tool use post reports the Tool Search Tool: about 85% fewer tokens, and MCP eval accuracy up (Opus 4.5 from 79.5% to 88.1%). Tools join the on-demand pattern.",
+      "zh": "高级工具使用文章发布 Tool Search Tool：token 减少约 85%，MCP 评测准确率提升（Opus 4.5 从 79.5% 到 88.1%）。工具也加入了按需加载模式。",
+      "src": "https://www.anthropic.com/engineering/advanced-tool-use"
+    },
+    {
+      "date": "2025-12-10",
+      "ver": "2.0.64",
+      "en": "Support for `.claude/rules/` arrives. Instructions can be split by topic and, with `paths:`, scoped to the files they concern.",
+      "zh": "支持 `.claude/rules/`。指令可以按主题拆分，并通过 `paths:` 限定到相关文件。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-01-07",
+      "ver": "2.1.0",
+      "en": "`context: fork` runs a skill in a forked subagent context; `/context` skill estimates are fixed to reflect frontmatter-only loading. A skill can now do heavy work without filling your window.",
+      "zh": "`context: fork` 让技能在派生的子智能体上下文中运行；`/context` 对技能的估算修正为只计 frontmatter。技能可以干重活而不填满你的窗口。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-01-13",
+      "ver": "2.1.7",
+      "en": "MCP tool search auto mode is on by default: when MCP tool descriptions exceed 10% of the context window, they are deferred and discovered on demand.",
+      "zh": "MCP 工具搜索自动模式默认开启：当 MCP 工具描述超过上下文窗口的 10% 时，自动延迟加载、按需发现。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-02-05",
+      "ver": "2.1.32",
+      "en": "The skill character budget scales with the context window (2% of context). Larger windows show more descriptions without truncation.",
+      "zh": "技能字符预算改为随上下文窗口缩放（上下文的 2%）。窗口越大，能完整显示的描述越多。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-04-13",
+      "ver": "2.1.105",
+      "en": "The per-skill description cap rises from 250 to 1,536 characters (the 250 cap came in 2.1.86, 2026-03-27), with a startup warning when descriptions are truncated.",
+      "zh": "单个技能描述上限从 250 提高到 1,536 字符（250 的上限是 2026-03-27 的 2.1.86 引入的），描述被截断时启动会给出警告。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-07-24",
+      "en": "The new rules post: over 80% of the system prompt removed for Claude 5 generation models; \"put it all upfront\" replaced by progressive disclosure; verification and code review moved into skills.",
+      "zh": "新规则文章：为 Claude 5 代模型删掉 80% 以上的系统提示词；“全部放在开头”被渐进式披露取代；验证和代码审查移进技能。",
+      "src": "https://claude.dev/blog/the-new-rules-of-context-engineering-for-claude-5-generation-models/"
+    }
+  ],
+  "doNow": [
+    {
+      "title": {
+        "en": "Measure what always loads",
+        "zh": "量一量哪些内容常驻"
+      },
+      "body": {
+        "en": "Open a session in a project unrelated to testing or security and run this. Every rule file without `paths:` shows up under memory files, whatever the task.",
+        "zh": "在一个与测试或安全无关的项目里开会话并运行它。不管什么任务，每个没有 `paths:` 的规则文件都会出现在记忆文件那一栏。"
+      },
+      "code": "/context"
+    },
+    {
+      "title": {
+        "en": "Scope a rule to the files it is about",
+        "zh": "把规则限定到它针对的文件"
+      },
+      "body": {
+        "en": "Add frontmatter to the top of a rule such as testing.md. It then loads only when Claude touches a test file. For rules in ~/.claude/rules, patterns are relative to the session's working directory.",
+        "zh": "在 testing.md 这类规则文件开头加上 frontmatter。之后只有 Claude 碰到测试文件时它才加载。对 ~/.claude/rules 里的规则，模式相对于会话的工作目录。"
+      },
+      "code": "---\npaths:\n  - \"**/*.test.ts\"\n  - \"**/*.spec.ts\"\n  - \"tests/**\"\n  - \"e2e/**\"\n---"
+    },
+    {
+      "title": {
+        "en": "Turn a checklist into a skill",
+        "zh": "把一份清单做成技能"
+      },
+      "body": {
+        "en": "Create .claude/skills/pre-commit-security/SKILL.md. The description is written as a trigger, the gotchas sit at the top, and the long checklist lives in a file that loads only when needed.",
+        "zh": "新建 .claude/skills/pre-commit-security/SKILL.md。描述写成触发条件，坑点放在最上面，长清单放进一个需要时才加载的文件。"
+      },
+      "code": "---\nname: pre-commit-security\ndescription: Security pass before a commit that touches auth, API routes, env vars or user input. Trigger on \"commit\", \"ship\", \"push\", \"add login\", \"new endpoint\".\n---\n\n## Gotchas\n- Never commit .env*; check git diff --cached for keys.\n- Validate input at the route handler, not only in the form.\n\n## Steps\n1. Run git diff --cached --stat and list touched areas.\n2. For each area, apply the matching section of checklist.md.\n3. Report findings as CRITICAL / HIGH / MEDIUM before committing.\n\nFull checklist: [checklist.md](checklist.md)"
+    },
+    {
+      "title": {
+        "en": "Ask Claude to sort your always-on instructions",
+        "zh": "让 Claude 给常驻指令分类"
+      },
+      "body": {
+        "en": "Claude reads your instruction files and proposes where each section belongs. Nothing changes until you approve.",
+        "zh": "Claude 读你的指令文件，并提出每一节应该放在哪里。在你同意之前什么都不改。"
+      },
+      "code": "Read every file in ~/.claude/rules and this project's CLAUDE.md. For each section, classify it as: (a) needed in every session, (b) only relevant to certain files (propose paths: globs), (c) a procedure (propose a skill name and a trigger-style description), or (d) outdated or duplicated (say what it duplicates). Show a table. Do not edit anything.",
+      "codeZh": "读取 ~/.claude/rules 下的每个文件和本项目的 CLAUDE.md。把每一节归类为：(a) 每个会话都需要；(b) 只和某些文件有关（给出 paths: glob）；(c) 是一个流程（给出技能名和触发式描述）；(d) 过时或重复（说明与什么重复）。用表格展示，不要修改任何文件。"
+    },
+    {
+      "title": {
+        "en": "Run the built-in audit",
+        "zh": "运行内置审计"
+      },
+      "body": {
+        "en": "The prompt audit looks for instructions written for older models, references to things that do not exist, and files that contradict each other. It reports proposed edits and changes nothing until you ask.",
+        "zh": "提示词审计会找出为旧模型写的指令、引用不存在的东西，以及互相矛盾的文件。它给出修改建议，在你要求之前不改任何内容。"
+      },
+      "code": "/doctor prompt-audit"
+    }
+  ],
+  "yours": {
+    "project": "palantirtutuor",
+    "en": "You have 8 global rule files in `~/.claude/rules`: agents, coding-style, git-workflow, hooks, patterns, performance, security and testing, about 10 KB of text. None has `paths:` frontmatter, so all of them load into every session in every project. A Next.js content edit pays for the TDD workflow, the 80% coverage rule, the security checklist and the Git rules too. Some of it has also aged: hooks.md recommends TodoWrite, which since 2.1.233 is not offered on Sonnet 5, Fable 5 and newer models, and performance.md picks between 4.5-era models. You already have `security-review` and `tdd-workflow` skills, so two rule files repeat them in always-on form.\n\nYour palantirtutuor repo shows the right pattern. Its AGENTS.md, written by `next dev`, does not copy the Next.js docs. It points the agent to `node_modules/next/dist/docs` to read when needed.\n\nA concrete restructuring: keep one short unscoped rule (immutability, file size, no secrets). Give testing.md `paths:` for test files. Let the existing skills replace security.md and the TDD part of testing.md. Make git-workflow a `/commit` skill with `disable-model-invocation: true`. Delete performance.md and hooks.md.",
+    "zh": "你在 `~/.claude/rules` 里有 8 个全局规则文件：agents、coding-style、git-workflow、hooks、patterns、performance、security、testing，总共约 10 KB 文本。它们都没有 `paths:` frontmatter，所以在每个项目的每个会话里都会加载。改一次 Next.js 页面内容，也要为 TDD 流程、80% 覆盖率要求、安全清单和 Git 规则买单。其中一部分也已经过时：hooks.md 推荐 TodoWrite，而从 2.1.233 起 Sonnet 5、Fable 5 及更新的模型已不再提供它；performance.md 还在 4.5 时代的模型之间做选择。你已经装有 `security-review` 和 `tdd-workflow` 两个技能，所以有两个规则文件是在以常驻形式重复它们。\n\n你的 palantirtutuor 仓库展示了正确的做法。它的 AGENTS.md 由 `next dev` 生成，没有照抄 Next.js 文档，而是告诉智能体需要时去读 `node_modules/next/dist/docs`。\n\n具体的重组方案：只保留一个简短的无路径规则（不可变性、文件大小、不写死密钥）。给 testing.md 加上针对测试文件的 `paths:`。用现有技能替代 security.md 和 testing.md 里的 TDD 部分。把 git-workflow 做成带 `disable-model-invocation: true` 的 `/commit` 技能。删掉 performance.md 和 hooks.md。"
+  },
+  "check": [
+    {
+      "q": {
+        "en": "You set `disable-model-invocation: true` on a /deploy skill. What changes in the context, not just in behavior?",
+        "zh": "你给 /deploy 技能设置了 `disable-model-invocation: true`。除了行为，上下文里有什么变化？"
+      },
+      "a": {
+        "en": "Its description leaves the skill listing entirely, so it costs nothing until you type /deploy. The flip side: Claude cannot discover or suggest it on its own.",
+        "zh": "它的描述完全移出技能列表，在你输入 /deploy 之前不占任何 token。反过来，Claude 也无法自己发现或建议使用它。"
+      }
+    },
+    {
+      "q": {
+        "en": "You split a 600-line CLAUDE.md into five files linked with @imports. Did the per-turn cost drop? What would cut it?",
+        "zh": "你把 600 行的 CLAUDE.md 拆成五个文件，用 @imports 连起来。每轮开销降了吗？怎样才能真正降下来？"
+      },
+      "a": {
+        "en": "No: imported files load at launch with the parent. To cut cost, move file-specific parts into `paths:` rules or nested CLAUDE.md files and procedures into skills, which load only when triggered.",
+        "zh": "没有：被导入的文件会和父文件一起在启动时加载。要降开销，应把针对特定文件的部分移到 `paths:` 规则或子目录 CLAUDE.md，把流程移到技能，它们只在被触发时加载。"
+      }
+    },
+    {
+      "q": {
+        "en": "A skill with a 12,000-token SKILL.md was invoked early. After auto-compaction Claude follows its later steps poorly. Why, and what is the fix?",
+        "zh": "一个 SKILL.md 有 12,000 token 的技能很早就被调用了。自动压缩后，Claude 对它后半部分的步骤执行得很差。为什么？怎么修？"
+      },
+      "a": {
+        "en": "After compaction only the first 5,000 tokens of each skill are re-attached (25,000 total, newest first), and truncation keeps the start. Put the critical instructions at the top and move detail into referenced files that Claude reads at the step that needs them.",
+        "zh": "压缩后每个技能只重新附上前 5,000 token（合计 25,000，从最新的开始），截断保留开头。把关键指令放在最前面，细节移到被引用的文件里，让 Claude 在需要的那一步再读。"
+      }
+    }
+  ],
+  "sources": [
+    {
+      "t": "Extend Claude with skills (docs)",
+      "u": "https://code.claude.com/docs/en/skills",
+      "k": "docs"
+    },
+    {
+      "t": "Store instructions and memories (docs)",
+      "u": "https://code.claude.com/docs/en/memory",
+      "k": "docs"
+    },
+    {
+      "t": "How Claude Code works (docs)",
+      "u": "https://code.claude.com/docs/en/how-claude-code-works",
+      "k": "docs"
+    },
+    {
+      "t": "Explore the context window (docs)",
+      "u": "https://code.claude.com/docs/en/context-window",
+      "k": "docs"
+    },
+    {
+      "t": "Manage costs effectively (docs)",
+      "u": "https://code.claude.com/docs/en/costs",
+      "k": "docs"
+    },
+    {
+      "t": "Subagents (docs)",
+      "u": "https://code.claude.com/docs/en/sub-agents",
+      "k": "docs"
+    },
+    {
+      "t": "Effective context engineering for AI agents (2025-09-29)",
+      "u": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents",
+      "k": "post"
+    },
+    {
+      "t": "Equipping agents for the real world with Agent Skills (2025-10-16)",
+      "u": "https://www.anthropic.com/engineering/equipping-agents-for-the-real-world-with-agent-skills",
+      "k": "post"
+    },
+    {
+      "t": "Introducing advanced tool use (2025-11-24)",
+      "u": "https://www.anthropic.com/engineering/advanced-tool-use",
+      "k": "post"
+    },
+    {
+      "t": "Lessons from building Claude Code: how we use skills (2026-06-03)",
+      "u": "https://claude.dev/blog/lessons-from-building-claude-code-how-we-use-skills/",
+      "k": "blog"
+    },
+    {
+      "t": "The new rules of context engineering for Claude 5 generation models (2026-07-24)",
+      "u": "https://claude.dev/blog/the-new-rules-of-context-engineering-for-claude-5-generation-models/",
+      "k": "blog"
+    },
+    {
+      "t": "Claude Code CHANGELOG",
+      "u": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md",
+      "k": "changelog"
+    }
+  ],
+  "related": [
+    "context-window",
+    "memory",
+    "tool-calls"
+  ]
+}

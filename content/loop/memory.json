@@ -1,0 +1,291 @@
+{
+  "id": "memory",
+  "order": 5,
+  "title": {
+    "en": "Memory",
+    "zh": "记忆"
+  },
+  "hook": {
+    "en": "Memory is a prediction about what future sessions need. Stale notes load as fact every session, so pruning matters as much as saving.",
+    "zh": "记忆是对未来会话需要什么的一次预测。过时的笔记每次都会被当成事实加载，所以删减和保存同样重要。"
+  },
+  "readMinutes": 12,
+  "lastChecked": "2026-12-12",
+  "numbers": [
+    {
+      "value": "200 lines / 25KB",
+      "label": {
+        "en": "of MEMORY.md load at session start, whichever limit comes first; topic files load only when Claude opens them",
+        "zh": "会话开始时只加载 MEMORY.md 的前 200 行或前 25KB（先到者为准）；主题文件要等 Claude 主动打开才加载"
+      },
+      "src": "https://code.claude.com/docs/en/memory"
+    },
+    {
+      "value": "413 vs 9",
+      "label": {
+        "en": "memory files written ~10,000 steps into Pokémon Red: Sonnet 3.7 (413 files, 225 folders, 1 badge) vs Fable 5 (9 files plus global.md, 4 badges)",
+        "zh": "玩《宝可梦 红》约 10,000 步时写下的记忆文件：Sonnet 3.7 写了 413 个、分布在 225 个文件夹里，拿到 1 枚徽章；Fable 5 只写了 9 个外加一个 global.md，拿到 4 枚徽章"
+      },
+      "src": "https://www.anthropic.com/engineering/components-of-agent-memory"
+    },
+    {
+      "value": "13% → 48%",
+      "label": {
+        "en": "wiki-only score on a 350,000-file (~420M-token) corpus as dreaming scaled from 2 to 128 sessions",
+        "zh": "在约 35 万个文件（约 4.2 亿 token）的语料上，做梦（dreaming）从 2 轮扩展到 128 轮后，只用 wiki 作答的得分"
+      },
+      "src": "https://www.anthropic.com/engineering/components-of-agent-memory"
+    },
+    {
+      "value": "~2×",
+      "label": {
+        "en": "Sonnet 4.6's CL-Bench score when prompted to read memory before answering and test its theories; Sonnet 5 read memory unprompted 9 times in 10",
+        "zh": "提示 Sonnet 4.6 先读记忆再作答、并验证自己的猜想后，它在 CL-Bench 上的得分接近翻倍；Sonnet 5 不用提示，10 次里有 9 次会先读记忆"
+      },
+      "src": "https://www.anthropic.com/engineering/components-of-agent-memory"
+    }
+  ],
+  "plain": {
+    "en": "Every Claude Code session starts with an empty context window. Claude does not remember yesterday. Anything that carries over does so because it was written to a file that gets loaded again.\n\nThere are two kinds of such files. **CLAUDE.md** is what you write: build commands, conventions, gotchas. **Auto memory** is what Claude writes for itself: your preferences, corrections you gave, project facts it cannot read off the code.\n\nA concrete case. On Monday you tell Claude \"use pnpm, not npm\". Claude saves a small note such as `feedback_pnpm.md` and adds one line to an index file, `MEMORY.md`. On Friday a fresh session loads that index, sees the line, and uses pnpm without being told.\n\nThree things are **not** memory in this sense: the model's weights (fixed in training), what Claude learns inside one conversation (gone when it ends), and compaction (a summary that replaces older turns within the same session).\n\nTwo facts shape everything else. First, memory is context, not configuration. Claude reads it and tries to follow it, but nothing forces it. If an action must always or never happen, use a hook or a permission rule. Second, a note is loaded as if it is still true. Nobody re-checks it unless you or Claude do.",
+    "zh": "每个 Claude Code 会话都从一个空的上下文窗口（context window）开始。Claude 不记得昨天的事。能延续到下一次的东西，都是因为被写进了某个会被再次加载的文件。\n\n这类文件有两种。**CLAUDE.md** 由你来写：构建命令、约定、坑点。**自动记忆（auto memory）** 由 Claude 自己写：你的偏好、你给过的纠正、它无法从代码里读出来的项目事实。\n\n举个具体例子。周一你告诉 Claude“用 pnpm，别用 npm”。Claude 存下一条小笔记，比如 `feedback_pnpm.md`，并在索引文件 `MEMORY.md` 里加一行。周五一个全新的会话加载这个索引，看到这一行，不用你提醒就会用 pnpm。\n\n这里说的记忆**不包括**三样东西：模型权重（训练时就定了）、Claude 在一次对话里学到的东西（对话结束就没了）、压缩（compaction，在同一会话里用摘要替换较早的轮次）。\n\n还有两个事实决定了其余的一切。第一，记忆是上下文，不是配置。Claude 会读、会尽量照做，但没有机制强制它。某个动作必须发生或绝不能发生时，用 hook 或权限规则。第二，笔记被加载时默认仍然成立。除非你或 Claude 去核对，否则没人会重新检查它。"
+  },
+  "inside": {
+    "en": "Memory in Claude Code is a stack of files. Some are injected at launch, some load when Claude touches a path, and some load only when Claude decides to open them.\n\n**1. At launch, in this order.** Everything is concatenated; nothing overrides anything.\n\n| Layer | File | Notes |\n|---|---|---|\n| Managed policy | e.g. `/etc/claude-code/CLAUDE.md` | set by IT; cannot be excluded |\n| User | `~/.claude/CLAUDE.md`, `~/.claude/rules/*.md` | every project on your machine |\n| Project | `CLAUDE.md` or `.claude/CLAUDE.md` in each directory, from the highest one down to where you launched | the filesystem root is skipped |\n| Local | `CLAUDE.local.md`, appended after `CLAUDE.md` in the same directory | gitignored, yours only |\n| Rules | `.claude/rules/*.md` with no `paths:` | same priority as `.claude/CLAUDE.md` |\n| Auto memory | first 200 lines or 25KB of `MEMORY.md`, whichever comes first | only while auto memory is on |\n\nBecause files are concatenated, a user rule and a project rule that disagree are both in context. Closer files are simply read later, and the docs say Claude \"may follow either one\".\n\n**2. Preprocessing.** `@path` imports are expanded in place, resolved relative to the importing file, up to four hops deep. Imports organise; they do not save tokens, because an imported file loads with its parent. Block-level HTML comments (`<!-- ... -->`) are stripped before injection, so notes for human maintainers cost zero context. The result arrives as a user message after the system prompt, not inside it.\n\n**3. On demand.** A `CLAUDE.md` in a subdirectory loads the first time Claude reads, writes or edits a file in that subdirectory. A rule with `paths:` frontmatter (for example `\"src/api/**/*.ts\"`) loads when Claude uses Read, Write or Edit on a matching file, or `cat`s one. With a 200K window each on-demand file is capped at 40,000 characters; past that Claude receives only the start plus a note to read the rest.\n\n**4. AGENTS.md.** Since v2.1.277 Claude reads `AGENTS.md` directly, but by default only when there is no `CLAUDE.md` or `CLAUDE.local.md` in your directory or above it.\n\n**5. Auto memory on disk.** It lives in `~/.claude/projects/<project>/memory/`. The `<project>` key comes from the git repository, so every worktree and subdirectory of one repo shares one folder. It is machine-local: nothing syncs to another computer or a cloud session. Inside is `MEMORY.md`, an index with one line per memory, and one topic file per memory, each with a `type` of `user`, `feedback`, `project` or `reference`. Claude skips anything it can derive from the code or that CLAUDE.md already says. Topic files are never loaded at startup; Claude opens them with normal file tools when the index suggests they matter. Each write stamps a `modified` time in the frontmatter, so a later reader can see how old a fact is.\n\n**6. Keeping the index small.** After each write to `MEMORY.md`, Claude Code measures it. Near a limit, Claude is reminded to shorten it: one line per entry, move detail into topic files, merge or drop stale entries. Over a limit, the write succeeds but returns an error, because everything past the limit is dropped on the next load.\n\n**7. Compaction.** After `/compact`, the project-root `CLAUDE.md` is re-read from disk and re-injected. Nested files and path rules come back only when matched again. An instruction you gave only in chat is gone.\n\nTo see what actually loaded, run `/context all` and read the **Memory files** list. The `InstructionsLoaded` hook logs every file that loads, when and why.",
+    "zh": "Claude Code 里的记忆是一摞文件。有的在启动时注入，有的在 Claude 碰到某个路径时加载，还有的只有 Claude 决定打开时才加载。\n\n**1. 启动时按以下顺序加载。** 所有内容拼接在一起，谁也不覆盖谁。\n\n| 层级 | 文件 | 说明 |\n|---|---|---|\n| 托管策略 | 例如 `/etc/claude-code/CLAUDE.md` | 由 IT 下发，无法排除 |\n| 用户级 | `~/.claude/CLAUDE.md`、`~/.claude/rules/*.md` | 对本机所有项目生效 |\n| 项目级 | 从最上层目录一直到启动目录，每一层的 `CLAUDE.md` 或 `.claude/CLAUDE.md` | 跳过文件系统根目录 |\n| 本地 | `CLAUDE.local.md`，追加在同目录 `CLAUDE.md` 之后 | 加入 .gitignore，只属于你 |\n| 规则 | 没有 `paths:` 的 `.claude/rules/*.md` | 与 `.claude/CLAUDE.md` 同等优先级 |\n| 自动记忆 | `MEMORY.md` 的前 200 行或前 25KB，先到者为准 | 仅在自动记忆开启时 |\n\n因为是拼接，一条用户级规则和一条项目级规则如果互相矛盾，两条都会出现在上下文里。离启动目录更近的文件只是被更晚读到，文档的原话是 Claude“可能遵循其中任意一条”。\n\n**2. 预处理。** `@path` 导入会被原地展开，路径相对于发起导入的文件解析，最多递归四层。导入只是为了组织文件，不省 token，因为被导入的文件和父文件一起加载。块级 HTML 注释（`<!-- ... -->`）在注入前被剥掉，所以留给人类维护者的备注不占上下文。最终内容以一条用户消息的形式放在系统提示词之后，而不是放进系统提示词里。\n\n**3. 按需加载。** 子目录里的 `CLAUDE.md`，要等 Claude 第一次读、写或编辑该子目录下的某个文件时才加载。带 `paths:` frontmatter 的规则（例如 `\"src/api/**/*.ts\"`），在 Claude 对匹配的文件使用 Read、Write、Edit，或者用 `cat` 查看时加载。在 200K 窗口下，每个按需加载的文件上限是 40,000 个字符；超出部分 Claude 只能拿到开头，外加一条提示让它自己去读剩下的。\n\n**4. AGENTS.md。** 从 v2.1.277 起 Claude 可以直接读 `AGENTS.md`，但默认只在当前目录及其上层都没有 `CLAUDE.md` 或 `CLAUDE.local.md` 时才读。\n\n**5. 磁盘上的自动记忆。** 位置是 `~/.claude/projects/<project>/memory/`。`<project>` 由 git 仓库推导，所以同一个仓库的所有工作树（worktree）和子目录共用一个文件夹。它只存在本机：不会同步到别的电脑，也不会进云端会话。里面有一个 `MEMORY.md` 索引，每条记忆一行；每条记忆各占一个主题文件，`type` 字段取值为 `user`、`feedback`、`project` 或 `reference`。凡是能从代码推导出来的、或者 CLAUDE.md 已经写了的，Claude 都不记。主题文件启动时从不加载；索引提示有用时，Claude 才用普通的文件工具去打开。每次写入都会在 frontmatter 里记下 `modified` 时间，后来的读者能看出这条事实有多旧。\n\n**6. 让索引保持小。** 每次写 `MEMORY.md` 后，Claude Code 都会量一下它的大小。接近上限时，会提醒 Claude 精简：每条一行、细节下放到主题文件、合并或删除过时条目。超过上限时，写入仍然成功，但会返回一个错误，因为超出部分在下次加载时会被丢掉。\n\n**7. 压缩之后。** 执行 `/compact` 后，项目根目录的 `CLAUDE.md` 会从磁盘重新读取并重新注入。嵌套的文件和路径规则要等再次匹配才回来。只在聊天里说过的指令就没了。\n\n想知道实际加载了什么，运行 `/context all`，看 **Memory files** 列表。`InstructionsLoaded` hook 会记录每个文件何时、为何被加载。"
+  },
+  "why": {
+    "en": "The design is a small injected layer on top of a large layer Claude has to go and read. Both halves come from evidence.\n\n**Why not load everything?** Injected text costs tokens on every request, and the docs warn that longer instruction files reduce adherence. The memory post shows the failure from the other side. Playing Pokémon Red, Sonnet 3.7 saved nearly everything: 413 files in 225 folders, often one per battle or item. The game state kept changing, so the archive kept going stale. Around step 10,000 it spent 17 steps creating six files and deleting nine, with no moves in the game. Fable 5 kept nine files in two folders plus a `global.md` dashboard, and stored only what the screen could not tell it: plans, strategies, tested rules. Four badges to one.\n\n**Why let Claude choose what to save?** On CL-Bench, a rule to \"record only failures\" cost Opus 5 and Opus 4.7 much of the gain memory gave them. Steering helped older models most: prompting Sonnet 4.6 to read memory and test its theories nearly doubled its score, while Sonnet 5 read memory first 9 times in 10 unprompted. So the harness says what memory is for and leaves the how to Claude.\n\n**What changed.** In 2025 memory meant you typing `#` to append a line to CLAUDE.md. The July 2026 context-engineering post lists that as a retired rule: \"Then: memory in CLAUDE.md files. Now: auto-memory.\"\n\n**The open problem is drift.** A note can be wrong from the start or go wrong later, and it is still trusted. Anthropic's answer is dreaming: Claude re-reads its notes against the original transcripts. Claude once wrote that the Mt. Moon PokéCenter was on the east side; with that note it walked off a one-way ledge three times and never reached Cerulean City. After dreaming corrected the note, it went back into the cave and got through. Dreaming can also promote a note into the injected layer, which is why that layer must stay small: an injected mistake rides along in every session.",
+    "zh": "这个设计是：一层很小的注入层，压在一大层需要 Claude 自己去读的内容上面。两半都有证据支撑。\n\n**为什么不全部加载？** 注入的文本在每次请求里都要花 token，而且文档明确提醒，指令文件越长，遵循度越低。记忆那篇文章从另一面展示了失败。玩《宝可梦 红》时，Sonnet 3.7 几乎什么都存：225 个文件夹里 413 个文件，常常是一场战斗、一件道具各一个文件。游戏状态一直在变，这份档案也就一直在过时。大约在第 10,000 步，它花了 17 步新建 6 个文件、删掉 9 个，游戏里一步都没走。Fable 5 只在两个文件夹里放了 9 个文件，外加一个当作仪表盘的 `global.md`，只记屏幕上读不到的东西：计划、策略、验证过的规则。结果是 4 枚徽章对 1 枚。\n\n**为什么让 Claude 自己决定存什么？** 在 CL-Bench 上，给 Opus 5 和 Opus 4.7 加一条“只记录失败”的规则，它们从记忆中获得的提升就丢了一大半。引导对老模型帮助最大：提示 Sonnet 4.6 先读记忆、再验证猜想，得分接近翻倍；而 Sonnet 5 不用提示，10 次里有 9 次会先读记忆。所以框架（harness）只告诉 Claude 记忆是干什么用的，怎么用交给它自己。\n\n**变化了什么。** 2025 年，记忆指的是你敲 `#` 往 CLAUDE.md 里追加一行。2026 年 7 月那篇上下文工程文章把它列为已经过时的规则：“过去：把记忆放在 CLAUDE.md。现在：自动记忆。”\n\n**尚未解决的问题是漂移。** 一条笔记可能一开始就是错的，也可能后来变错，但它依然被信任。Anthropic 的办法是做梦（dreaming）：让 Claude 拿原始会话记录（transcript）去核对自己的笔记。Claude 有一次记下“月见山的宝可梦中心在东边”；带着这条笔记，它三次走下单向台阶，始终没到华蓝市。做梦纠正这条笔记之后，它回到洞里，顺利通过。做梦还能把笔记提升到注入层，这正是注入层必须保持小的原因：注入层里的一个错误，会跟着进入每一次会话。"
+  },
+  "rule": {
+    "en": "Keep the always-loaded layer short and current: save only what Claude cannot read off the repo, date or delete anything that can go stale, and tell Claude what memory is for, not how to write it.",
+    "zh": "让始终加载的那一层保持简短且不过时：只保存 Claude 无法从仓库里读出来的东西，会过时的内容要么标上日期、要么删掉；告诉 Claude 记忆是干什么用的，而不是规定它怎么写。"
+  },
+  "trap": {
+    "en": "The common mistake is treating instruction files as an append-only log. It looks like a `~/.claude/rules/` folder that grew a file each time something went wrong, some of it written for models two generations back, none of it dated. Every line still loads into every session, in every project, with the same authority as the day it was written.\n\nIt happens because adding a line is cheap and feels safe, while the cost is spread thin: tokens on every request, slightly lower adherence, a contradiction Claude resolves by picking a side. Nothing tells you a note has expired.\n\nInstead, run `/doctor prompt-audit`. It looks for instructions written for older models, references to files or commands that no longer exist, and files that contradict each other, and it proposes edits without changing anything until you agree. Then move rules that matter for part of the code behind `paths:`, move procedures into skills, move anything that must happen every time into a hook, and delete the rest.",
+    "zh": "最常见的错误，是把指令文件当成只增不删的日志。表现是：`~/.claude/rules/` 文件夹每出一次问题就多一个文件，其中一些是为两代之前的模型写的，没有一条标了日期。每一行仍然会进入每一个项目的每一次会话，权威性和写下它那天一模一样。\n\n原因在于加一行很便宜，感觉也很安全，而代价被摊得很薄：每次请求多花一些 token，遵循度略降一点，遇到矛盾时 Claude 随便挑一边。没有任何东西会告诉你某条笔记已经过期。\n\n正确做法是运行 `/doctor prompt-audit`。它会找出为老模型写的指令、指向已不存在的文件或命令的引用、互相矛盾的文件，并给出修改建议；在你同意之前什么都不改。然后：只和部分代码相关的规则放到 `paths:` 后面，流程类内容挪进技能（skill），每次都必须发生的事改成 hook，剩下的删掉。"
+  },
+  "analogy": {
+    "en": "Think of a hospital ward at shift change. The **standing orders** pinned at the nurses' station (CLAUDE.md and unscoped rules) are read by every incoming nurse. The **handover sheet** (MEMORY.md) is one page: one line per issue, each pointing to a chart. The **charts** (topic files) stay in the rack until a nurse needs one. A protocol taped inside the ICU door (a subdirectory CLAUDE.md or a `paths:` rule) is read only by someone who walks into the ICU. The weekly **chart audit** (dreaming, `/doctor prompt-audit`) checks the notes against what actually happened and removes orders for patients discharged long ago.",
+    "zh": "想象医院病房交接班。贴在护士站的**常规医嘱**（CLAUDE.md 和不带路径的规则）每个接班护士都要看。**交接单**（MEMORY.md）只有一页：每个问题一行，各自指向一份病历。**病历**（主题文件）放在架子上，护士需要时才去取。贴在 ICU 门内侧的专科流程（子目录 CLAUDE.md 或 `paths:` 规则）只有走进 ICU 的人才会看到。每周一次的**病历核查**（做梦、`/doctor prompt-audit`）拿实际发生的情况核对记录，把早已出院病人的医嘱撤掉。"
+  },
+  "analogyBreaks": {
+    "en": "A nurse remembers last week and notices when an order looks wrong. Claude remembers nothing it did not write down, and reads a stale order as current. Standing orders also bind a nurse; CLAUDE.md is advice Claude weighs, not a rule the system enforces. For that, use hooks or permissions.",
+    "zh": "护士记得上周的事，看到不对劲的医嘱会起疑。Claude 记不住任何没写下来的东西，而且会把过时的医嘱当成现行的。另外，常规医嘱对护士有约束力；CLAUDE.md 只是 Claude 会权衡的建议，系统并不强制执行。需要强制时，用 hook 或权限规则。"
+  },
+  "timeline": [
+    {
+      "date": "2025-03-25",
+      "ver": "0.2.54",
+      "en": "Start a message with `#` to add it to memory. Memory meant you appending lines to CLAUDE.md by hand, all loaded every session.",
+      "zh": "消息以 `#` 开头即可写入记忆。那时的记忆就是你手动往 CLAUDE.md 里追加内容，每次会话全部加载。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2025-05-09",
+      "ver": "0.2.107",
+      "en": "CLAUDE.md can import other files with `@path/to/file.md`. Better organisation, same context cost: imported files still load at launch with their parent. (1.0.94 later let `/memory` edit every imported file.)",
+      "zh": "CLAUDE.md 可以用 `@path/to/file.md` 导入其他文件。组织更清楚，上下文开销不变：被导入的文件仍随父文件在启动时加载。（之后 1.0.94 让 `/memory` 能直接编辑所有被导入的文件。）",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2025-12-10",
+      "ver": "2.0.64",
+      "en": "`.claude/rules/` arrives. With `paths:` frontmatter a rule loads only when Claude touches matching files: the first on-demand layer for instructions. Five days later, 2.0.70 removed the `#` shortcut.",
+      "zh": "引入 `.claude/rules/`。规则加上 `paths:` frontmatter 后，只有 Claude 碰到匹配的文件时才加载，这是指令的第一层按需加载。五天后，2.0.70 移除了 `#` 快捷方式。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-02-06",
+      "ver": "2.1.33",
+      "en": "Subagents get a `memory` frontmatter field (`user`, `project` or `local`). A specialist worker can now keep its own MEMORY.md across conversations.",
+      "zh": "子智能体新增 `memory` frontmatter 字段（`user`、`project` 或 `local`）。专门的工作智能体从此能跨对话保留自己的 MEMORY.md。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-02-25",
+      "ver": "2.1.59",
+      "en": "Auto memory: Claude saves useful context itself, managed with `/memory`. Writing memory moved from you to Claude. (2.1.74, on 2026-03-11, added `autoMemoryDirectory` to relocate the folder.)",
+      "zh": "自动记忆上线：Claude 自己保存有用的上下文，用 `/memory` 管理。写记忆这件事从你转交给了 Claude。（2026-03-11 的 2.1.74 新增 `autoMemoryDirectory`，可以改放位置。）",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-03-24",
+      "ver": "2.1.83",
+      "en": "The `MEMORY.md` index now truncates at 25KB as well as 200 lines, so a few very long lines can no longer bloat the injected layer.",
+      "zh": "`MEMORY.md` 索引除了 200 行上限，又加了 25KB 上限，几行超长内容再也撑不大注入层。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-06-22",
+      "ver": "2.1.186",
+      "en": "Claude is reminded to compact its `MEMORY.md` index when it nears the size limit. From 2.1.210 an over-limit write returns an explicit error instead of silent truncation. Curation became part of the loop.",
+      "zh": "`MEMORY.md` 接近上限时，Claude 会收到压缩索引的提醒。从 2.1.210 起，超限写入会返回明确错误，而不是悄悄截断。整理记忆成了循环的一部分。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-07-24",
+      "ver": "",
+      "en": "\"The new rules of context engineering\": over 80% of Claude Code's system prompt removed for Claude 5 models. One retired rule: \"Then: memory in CLAUDE.md files. Now: auto-memory.\"",
+      "zh": "《Claude 5 代模型的上下文工程新规则》：针对 Claude 5 模型删掉了 Claude Code 系统提示词的 80% 以上。被淘汰的规则之一：“过去：把记忆放在 CLAUDE.md。现在：自动记忆。”",
+      "src": "https://claude.dev/blog/the-new-rules-of-context-engineering-for-claude-5-generation-models/"
+    },
+    {
+      "date": "2026-09-25",
+      "ver": "2.1.283",
+      "en": "`/doctor prompt-audit` audits CLAUDE.md files, skills, agents and commands for patterns written for older models; stale paths, stale commands and contradicting files lead the report.",
+      "zh": "新增 `/doctor prompt-audit`，审查 CLAUDE.md、技能、智能体和命令里为老模型写的提示模式；过时路径、过时命令和互相矛盾的文件排在报告最前面。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-11-06",
+      "ver": "",
+      "en": "\"The components of agent memory\": memory as prediction, judging salience, and dreaming to correct notes against transcripts, build wikis, and keep the injected layer small.",
+      "zh": "《智能体记忆的组成部分》：记忆即预测、判断显著性（salience），以及用做梦对照会话记录纠正笔记、构建 wiki、让注入层保持精简。",
+      "src": "https://www.anthropic.com/engineering/components-of-agent-memory"
+    }
+  ],
+  "doNow": [
+    {
+      "title": {
+        "en": "See what loads into every request",
+        "zh": "看清每次请求都带着什么"
+      },
+      "body": {
+        "en": "Start a fresh session and read the **Memory files** list. Every file there costs tokens on every request in this project. Anything you did not expect to see is a candidate for deletion or for `paths:`.",
+        "zh": "开一个新会话，看 **Memory files** 列表。列表里的每个文件，在这个项目的每次请求里都要花 token。凡是你没想到会出现的，都可以考虑删掉或加上 `paths:`。"
+      },
+      "code": "/context all"
+    },
+    {
+      "title": {
+        "en": "Audit your instruction files for drift",
+        "zh": "审查指令文件有没有漂移"
+      },
+      "body": {
+        "en": "Claude looks for instructions written for older models, dead paths and commands, and contradictions across CLAUDE.md, rules, skills and agents, including those under `~/.claude/`. You get proposed edits; nothing changes until you ask. Requires v2.1.283 or later.",
+        "zh": "Claude 会在 CLAUDE.md、规则、技能和智能体（包括 `~/.claude/` 下的）里找为老模型写的指令、失效的路径和命令、互相矛盾的内容。你拿到的是修改建议，在你开口之前什么都不改。需要 v2.1.283 或更高版本。"
+      },
+      "code": "/doctor prompt-audit"
+    },
+    {
+      "title": {
+        "en": "Scope a rule to the files it is about",
+        "zh": "把规则限定到相关文件"
+      },
+      "body": {
+        "en": "Save this as `.claude/rules/content.md`. It loads only when Claude reads or edits a content JSON file, instead of in every session.",
+        "zh": "把下面内容存为 `.claude/rules/content.md`。只有 Claude 读或改内容 JSON 文件时它才加载，而不是每次会话都加载。"
+      },
+      "code": "---\npaths:\n  - \"content/**/*.json\"\n---\n\n# Content pages\n- Every text field is { \"en\": \"...\", \"zh\": \"...\" } with the same facts and numbers.\n- Validate with node -e \"JSON.parse(require('fs').readFileSync(f,'utf8'))\" before finishing."
+    },
+    {
+      "title": {
+        "en": "Save a preference as a feedback memory",
+        "zh": "把一条偏好存成 feedback 记忆"
+      },
+      "body": {
+        "en": "Say what to remember and why. Claude writes a `feedback` topic file and one index line in `MEMORY.md`, so the next session starts with it.",
+        "zh": "说清楚要记住什么、为什么。Claude 会写一个 `feedback` 主题文件，并在 `MEMORY.md` 里加一行索引，下一个会话一开始就带着它。"
+      },
+      "code": "Remember this as feedback for this project: content pages must teach mechanism, with real numbers, versions and dates from sources. I rejected an earlier version as \"very shallow\". Check new pages against that bar before calling them done.",
+      "codeZh": "把这条作为本项目的 feedback 记下来：内容页必须讲清机制，并给出来自资料的真实数字、版本号和日期。我曾因为“太浅”否掉过之前的版本。新页面在宣布完成之前，先按这个标准自查。"
+    },
+    {
+      "title": {
+        "en": "Date or delete notes that can go stale",
+        "zh": "给会过时的笔记标日期，或者删掉"
+      },
+      "body": {
+        "en": "Facts tied to a moment (model names, versions, prices, limits) are the ones that drift. An as-of date lets a later session treat them with suspicion.",
+        "zh": "和某个时间点绑定的事实（模型名、版本、价格、限额）最容易漂移。标上截至日期，后来的会话就知道要对它存疑。"
+      },
+      "code": "Go through ~/.claude/rules/ and this project's auto-memory files. List every claim that depends on a model name, version, price or limit. For each, say whether it is still true today, then propose: keep with \"(as of YYYY-MM-DD)\", rewrite, or delete. Show me the diff before changing anything.",
+      "codeZh": "检查 ~/.claude/rules/ 和本项目的自动记忆文件。列出所有依赖模型名、版本、价格或限额的说法。逐条判断今天是否仍然成立，然后给出建议：保留并标注“（截至 YYYY-MM-DD）”、改写，或删除。改动之前先给我看 diff。"
+    }
+  ],
+  "yours": {
+    "project": "aiimplementation",
+    "en": "Your global rule file `~/.claude/rules/performance.md` still tells Claude to choose between Haiku 4.5, Sonnet 4.5 and Opus 4.5, and calls Sonnet 4.5 the best coding model. Your sessions now run Claude 5 models such as Opus 5.5 and Fable 5.x. That is memory drift: a note that was right when you wrote it, now loaded into every session, in every project, as if still true. It is one of eight user-level rule files, 378 lines in all, none with `paths:`, so all of them load everywhere.\n\nThe opposite gap exists too. This project's auto-memory folder is empty: no `MEMORY.md` yet. Your verdict that the last version was \"very shallow\", and the depth bar that followed, live only in this conversation. The next session starts without them.\n\nFixes: run `/doctor prompt-audit` on `~/.claude/rules/`; replace the model table with one dated line (\"default model for most work; Haiku for simple subagent jobs\", which is what the docs now say); and save the depth bar as a feedback memory for this project (step 4 above).",
+    "zh": "你的全局规则文件 `~/.claude/rules/performance.md` 仍在让 Claude 在 Haiku 4.5、Sonnet 4.5 和 Opus 4.5 之间选择，并称 Sonnet 4.5 是最强的编码模型。而你现在的会话跑的是 Opus 5.5、Fable 5.x 这样的 Claude 5 系列模型。这就是记忆漂移：一条写下时正确的笔记，如今被当作仍然成立的事实，加载进每个项目的每次会话。它是你 8 个用户级规则文件之一，合计 378 行，没有一个带 `paths:`，所以全部到处加载。\n\n反方向的缺口也存在。这个项目的自动记忆文件夹是空的：还没有 `MEMORY.md`。你对上一版“太浅”的评价，以及随之而来的深度标准，只存在于这次对话里。下一个会话开始时，这些都不在了。\n\n改法：对 `~/.claude/rules/` 运行 `/doctor prompt-audit`；把模型表换成一行带日期的说明（“大部分工作用默认模型；简单的子智能体任务用 Haiku”，这也是文档现在的说法）；再把深度标准存为本项目的 feedback 记忆（见上面第 4 步）。"
+  },
+  "check": [
+    {
+      "q": {
+        "en": "A rule in `~/.claude/rules/style.md` says \"use tabs\"; the project's `CLAUDE.md` says \"use spaces\". Which one wins?",
+        "zh": "`~/.claude/rules/style.md` 里写着“用 tab”，项目的 `CLAUDE.md` 里写着“用空格”。哪条生效？"
+      },
+      "a": {
+        "en": "Neither reliably. Both are concatenated into context; the project file is read later, but nothing overrides, and Claude may follow either. Remove the contradiction instead of relying on order.",
+        "zh": "都不可靠。两条都被拼接进上下文；项目文件读得更晚，但没有覆盖关系，Claude 可能遵循任意一条。应该消除矛盾，而不是指望顺序。"
+      }
+    },
+    {
+      "q": {
+        "en": "You split a 600-line CLAUDE.md into five files pulled in with `@` imports. Does that cut context cost? What would?",
+        "zh": "你把一个 600 行的 CLAUDE.md 拆成五个文件，再用 `@` 导入。这能降低上下文开销吗？什么办法才能？"
+      },
+      "a": {
+        "en": "No: imported files load at launch with the file that imports them. Moving sections into `paths:` rules, subdirectory CLAUDE.md files or skills does, because those load only when the work needs them.",
+        "zh": "不能：被导入的文件在启动时随导入它的文件一起加载。把内容挪到 `paths:` 规则、子目录 CLAUDE.md 或技能里才行，因为它们只在工作需要时加载。"
+      }
+    },
+    {
+      "q": {
+        "en": "Why did \"record only failures\" make memory less useful for Opus 5, while prompting Sonnet 4.6 to read its memory nearly doubled its score?",
+        "zh": "为什么“只记录失败”让 Opus 5 的记忆效果变差，而提示 Sonnet 4.6 去读记忆却让它得分接近翻倍？"
+      },
+      "a": {
+        "en": "A stronger model judges salience better than a rule fixed in advance, so the rule threw away useful notes. Sonnet 4.6 often never opened its memory at all, so steering filled a real gap rather than overriding good judgement.",
+        "zh": "更强的模型判断什么值得记，比事先定死的规则更准，所以这条规则扔掉了有用的笔记。Sonnet 4.6 经常根本不打开记忆，所以引导补上的是真实缺口，而不是压制了好的判断。"
+      }
+    }
+  ],
+  "sources": [
+    {
+      "t": "How Claude remembers your project (docs)",
+      "u": "https://code.claude.com/docs/en/memory",
+      "k": "docs"
+    },
+    {
+      "t": "How Claude Code works (docs)",
+      "u": "https://code.claude.com/docs/en/how-claude-code-works",
+      "k": "docs"
+    },
+    {
+      "t": "Create custom subagents: persistent memory (docs)",
+      "u": "https://code.claude.com/docs/en/sub-agents",
+      "k": "docs"
+    },
+    {
+      "t": "Best practices for Claude Code (docs)",
+      "u": "https://code.claude.com/docs/en/best-practices",
+      "k": "docs"
+    },
+    {
+      "t": "The components of agent memory (Anthropic Engineering, 2026-11-06)",
+      "u": "https://www.anthropic.com/engineering/components-of-agent-memory",
+      "k": "post"
+    },
+    {
+      "t": "The new rules of context engineering for Claude 5 generation models (2026-07-24)",
+      "u": "https://claude.dev/blog/the-new-rules-of-context-engineering-for-claude-5-generation-models/",
+      "k": "blog"
+    },
+    {
+      "t": "Unhobbling agent harnesses (2026-12-08)",
+      "u": "https://claude.dev/blog/unhobbling-agent-harnesses/",
+      "k": "blog"
+    },
+    {
+      "t": "Claude Code CHANGELOG",
+      "u": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md",
+      "k": "changelog"
+    }
+  ],
+  "related": [
+    "context-window",
+    "load-on-demand",
+    "verification"
+  ]
+}
