@@ -1,0 +1,265 @@
+{
+  "id": "improvement-loop",
+  "order": 1,
+  "title": { "en": "The improvement loop", "zh": "改进循环" },
+  "hook": {
+    "en": "Act, evaluate, reflect, update. It turns recursive when the update lands on the thing doing the work, and it only works when the evaluation comes from outside the agent.",
+    "zh": "行动、评估、反思、更新。当更新落在“做事者本身”上时，它才变成递归；而只有当评估来自智能体之外时，它才真正起作用。"
+  },
+  "readMinutes": 13,
+  "lastChecked": "2026-12-12",
+  "numbers": [
+    {
+      "value": "91% vs 80%",
+      "label": {
+        "en": "HumanEval pass@1 for Reflexion, which stores verbal lessons from failed tests in memory, against GPT-4 alone",
+        "zh": "Reflexion 在 HumanEval 上的 pass@1，对比单独使用 GPT-4。Reflexion 会把测试失败后的文字教训存进记忆"
+      },
+      "src": "https://arxiv.org/abs/2303.11366"
+    },
+    {
+      "value": "~20%",
+      "label": {
+        "en": "average absolute gain from Self-Refine's draft, critique, revise loop across 7 tasks, with no training and no outside reward",
+        "zh": "Self-Refine 的“起草、批评、修改”循环在 7 个任务上带来的平均绝对提升，不需要训练，也没有外部奖励"
+      },
+      "src": "https://arxiv.org/abs/2303.17651"
+    },
+    {
+      "value": "7 → ~3.6 mo",
+      "label": {
+        "en": "doubling time of the task length AI can finish, from METR's 2025 paper to its November 2026 update (wide confidence interval)",
+        "zh": "AI 能完成的任务时长翻倍所需时间：从 METR 2025 年论文的约 7 个月，到其 2026 年 11 月更新的约 3.6 个月（置信区间很宽）"
+      },
+      "src": "https://metr.org/blog/2026-11-20-q4-2026-capability-update/"
+    },
+    {
+      "value": "2.17×",
+      "label": {
+        "en": "rise in the slope of Anthropic's internal capability index, reported in its December 10, 2026 AI R&D risk update",
+        "zh": "Anthropic 内部能力指数斜率的上升倍数，见其 2026 年 12 月 10 日发布的 AI 研发风险更新"
+      },
+      "src": "https://www.anthropic.com/dec-2026-aird-risk-update"
+    }
+  ],
+  "plain": {
+    "en": "Most of what people call AI “self-improvement” is one loop. The agent acts. Something evaluates the result. The agent reflects on what went wrong. Then it updates something before the next try. One question decides how powerful that loop is: **what gets updated?**\n\nIf the update lands only on the output (fix this page, rerun that test), that is iteration. It is useful, but the next task starts from zero. The loop becomes **recursive** when the update lands on the thing that does the work: the instructions it reads every session, the memory it carries, the skills and tools it calls, the harness that runs it, and at the very top the model weights, which only the model developer can change. Each level up, one improvement reaches more future runs. So does one mistake.\n\nA second question decides whether the loop works at all: **where does the signal come from?** A model that rereads its own answer with no new information mostly rephrases it, and on reasoning tasks it can make the answer worse. Every loop that works has a signal from outside: a test that fails, a grader with a rubric, an environment that rewards or punishes, a person who says “this is shallow”. The signal is the engine. Reflection only turns it into an update.",
+    "zh": "人们所说的 AI “自我改进”，大多就是一个循环：智能体行动；某个东西评估结果；智能体反思哪里出了错；然后在下一次尝试前更新某样东西。决定这个循环有多强的，是一个问题：**被更新的是什么？**\n\n如果更新只落在产出上（修好这一页、重跑那个测试），那叫迭代。它有用，但下一个任务还是从零开始。当更新落在“做事者本身”上时，循环才变成**递归**：它每个会话都会读的指令、它携带的记忆、它调用的技能和工具、运行它的 harness，以及最顶层的模型权重——只有模型开发者才能改。每往上一层，一次改进就能影响更多未来的运行。一次错误也是。\n\n还有第二个问题，决定这个循环到底能不能起作用：**信号从哪里来？** 模型在没有任何新信息的情况下重读自己的答案，多半只是换个说法；在推理任务上，甚至可能把答案改错。所有真正有效的循环都有一个来自外部的信号：一个失败的测试、一个带评分标准的评审者、一个会奖励或惩罚的环境、一个说“这太浅了”的人。信号才是引擎，反思只是把信号转化成更新。"
+  },
+  "inside": {
+    "en": "**1. The four moves, and what each one needs.**\n\n| Move | What happens | What it needs | What goes wrong without it |\n|---|---|---|---|\n| Act | The agent does the task | Tools and permission | Nothing to learn from |\n| Evaluate | Something outside the agent scores the result | A test, a grader, an environment, a person | The agent grades itself: confident and wrong |\n| Reflect | The score becomes a lesson in words | The failure details, not just pass or fail | Vague lessons (“be more careful”) that change nothing |\n| Update | The lesson is written where the next run will read it | A persistent target: memory, CLAUDE.md, a skill, a hook | The lesson dies with the context window |\n\n**2. Five update targets.** This is the ladder the rest of this section climbs.\n\n| Level | Target | Reach of one update | Who changes it | How you check it worked |\n|---|---|---|---|---|\n| 0 · Output | The file, the page, the answer | This task | Claude, in the session | The test or the screenshot |\n| 1 · Instructions and memory | CLAUDE.md, rules, `MEMORY.md` | Every future session in that repo | Claude proposes, you review | Does a fresh session behave differently? |\n| 2 · Skills and tools | `SKILL.md`, scripts, MCP tool descriptions | Every task that triggers it, across repos | Claude writes, evals judge | With-skill against without-skill evals |\n| 3 · Harness | Hooks, subagents, loop limits, graders, permission mode | Every run of the agent | You, with Claude's help | A benchmark run before and after |\n| 4 · Weights | The model | Everyone who uses it | Only the developer, through training | The developer's evals and safety thresholds |\n\n**3. What the research loops actually updated.**\n\n- **STaR** (Zelikman et al., 2022). The model writes rationales; the ones that reach the correct answer become fine-tuning data, and the cycle repeats. For problems it got wrong, it is shown the answer and asked to write a rationale that leads there, so it learns from failures too. Target: weights (level 4). Signal: the known correct answer.\n- **Reflexion** (Shinn et al., 2023). After each failed trial the agent writes a verbal reflection into an episodic memory, and later trials read it. No weights change. Target: memory (level 1). Signal: unit tests or environment reward. HumanEval pass@1 rose to 91%, against 80% for GPT-4.\n- **Self-Refine** (Madaan et al., 2023). One model drafts, critiques its draft and revises, in a loop. Target: the output (level 0). About 20% average absolute gain over 7 tasks, but those tasks (dialogue, code readability, sentiment) are ones where the model can judge quality, so its judgment is a real signal.\n- **Voyager** (Wang et al., 2023). GPT-4 in Minecraft sets its own next goals, writes code skills, checks them against execution errors and environment feedback, and stores the ones that pass in a library. Target: skills (level 2). 3.3 times more unique items and key milestones reached up to 15.3 times faster than earlier agents.\n- **Huang et al.** (ICLR 2024). Intrinsic self-correction on reasoning, with no outside feedback, often fails and can lower accuracy. This is the counterexample that explains the other four: each of them had an outside signal.\n\n**4. Where the loop runs in Claude Code today.** Level 0 is the agent loop itself, plus `/goal` (v2.1.139, May 2026), where a separate model checks your completion condition after each turn. Level 1 is CLAUDE.md and auto memory (v2.1.59, February 2026). Level 2 is skills, and skill-creator's evals (March 2026). Level 3 is hooks and the audits: `/doctor prompt-audit` (v2.1.283) checks your instruction files for patterns written for older models, and `/claude-api harness-audit` (v2.1.335) does the same for agent code. Every one of these writes to a file you can read, diff and revert. That is on purpose: a recursive loop you cannot inspect is a loop you cannot correct.\n\n**5. The top of the ladder.** I. J. Good argued in 1965 that a machine able to improve machines could set off an “intelligence explosion”. The measured trend is faster than it was: METR's 2025 paper found the length of tasks AI can finish doubling about every 7 months; its November 2026 update puts the combined doubling near 3.6 months, with a wide interval. Anthropic's Responsible Scaling Policy v3.4 (July 2026) defines an automated R&D threshold meant to capture the onset of dramatic recursive self-improvement. Its December 10, 2026 risk update reports an internal model crossing that threshold and a 2.17× rise in the slope of its capability index. It also says its models cannot fully automate AI research, and its responses include delaying the next pretraining run by at least six weeks. You do not work at level 4. The lesson carries down: the faster a loop compounds, the more its human checkpoints matter.",
+    "zh": "**1. 四个动作，各自需要什么。**\n\n| 动作 | 发生了什么 | 需要什么 | 缺了它会怎样 |\n|---|---|---|---|\n| 行动 | 智能体完成任务 | 工具和权限 | 没有可学习的东西 |\n| 评估 | 智能体之外的某个东西给结果打分 | 测试、评审者、环境、一个人 | 智能体给自己打分：自信但错误 |\n| 反思 | 分数变成一条文字教训 | 失败的细节，而不只是通过或失败 | 空泛的教训（“更仔细一点”），什么也改变不了 |\n| 更新 | 教训写到下一次运行会读到的地方 | 一个持久的目标：记忆、CLAUDE.md、技能、钩子 | 教训随上下文窗口一起消失 |\n\n**2. 五个更新目标。** 这是本板块接下来要逐级攀登的阶梯。\n\n| 层级 | 目标 | 一次更新的影响范围 | 谁来改 | 怎么确认改好了 |\n|---|---|---|---|---|\n| 0 · 产出 | 文件、页面、答案 | 这一个任务 | Claude，在会话中 | 测试或截图 |\n| 1 · 指令和记忆 | CLAUDE.md、规则、`MEMORY.md` | 这个仓库以后的每个会话 | Claude 提议，你审阅 | 一个全新会话的表现是否不同？ |\n| 2 · 技能和工具 | `SKILL.md`、脚本、MCP 工具描述 | 每个触发它的任务，跨仓库 | Claude 编写，评测来判 | 有技能与无技能的对比评测 |\n| 3 · Harness | 钩子、子智能体、循环上限、评审者、权限模式 | 智能体的每一次运行 | 你，在 Claude 的帮助下 | 改动前后各跑一次基准 |\n| 4 · 权重 | 模型本身 | 所有使用它的人 | 只有开发者，通过训练 | 开发者的评测和安全阈值 |\n\n**3. 研究中的循环，实际更新的是什么。**\n\n- **STaR**（Zelikman 等，2022）。模型写出推理过程；能得出正确答案的那些成为微调数据，然后循环重复。对于做错的题，模型会看到正确答案，并被要求写出一条通向它的推理，这样它也能从失败中学习。目标：权重（第 4 层）。信号：已知的正确答案。\n- **Reflexion**（Shinn 等，2023）。每次尝试失败后，智能体把一段文字反思写进情景记忆，之后的尝试会读取它。权重不变。目标：记忆（第 1 层）。信号：单元测试或环境奖励。HumanEval 的 pass@1 提高到 91%，而单独的 GPT-4 是 80%。\n- **Self-Refine**（Madaan 等，2023）。同一个模型起草、批评自己的草稿、再修改，循环往复。目标：产出（第 0 层）。在 7 个任务上平均绝对提升约 20%；但这些任务（对话、代码可读性、情感）恰好是模型能够判断质量的任务，所以它的判断本身就是真实的信号。\n- **Voyager**（Wang 等，2023）。GPT-4 在 Minecraft 里自己设定下一个目标，编写代码技能，用执行报错和环境反馈检验它们，并把通过的技能存进技能库。目标：技能（第 2 层）。比之前的智能体多获得 3.3 倍的独特物品，达成关键里程碑最高快 15.3 倍。\n- **Huang 等**（ICLR 2024）。在推理任务上做“内在自我纠正”，即没有任何外部反馈，往往会失败，甚至降低准确率。这是解释前面四个的反例：它们每一个都有外部信号。\n\n**4. 这个循环今天在 Claude Code 里跑在哪里。** 第 0 层就是智能体循环本身，加上 `/goal`（v2.1.139，2026 年 5 月）：每轮结束后由另一个模型检查你设的完成条件。第 1 层是 CLAUDE.md 和自动记忆（v2.1.59，2026 年 2 月）。第 2 层是技能，以及 skill-creator 的评测（2026 年 3 月）。第 3 层是钩子和各种审计：`/doctor prompt-audit`（v2.1.283）检查你的指令文件里有没有为旧模型写的模式，`/claude-api harness-audit`（v2.1.335）对智能体代码做同样的检查。所有这些都写进你能阅读、比较差异和回滚的文件里。这是有意为之：一个你无法检查的递归循环，也是一个你无法纠正的循环。\n\n**5. 阶梯的顶端。** I. J. Good 在 1965 年提出，一台能改进机器的机器可能引发“智能爆炸”。实测的趋势比过去更快：METR 2025 年的论文发现，AI 能完成的任务时长大约每 7 个月翻一倍；它 2026 年 11 月的更新把综合翻倍时间估在 3.6 个月左右，区间很宽。Anthropic 的负责任扩展政策 v3.4（2026 年 7 月）定义了一个“自动化研发”阈值，用来捕捉剧烈递归自我改进的开端。它 2026 年 12 月 10 日的风险更新报告，一个内部模型越过了这个阈值，其能力指数的斜率上升了 2.17 倍。同时它也说明，它的模型还不能完全自动化 AI 研究；采取的应对包括把下一次预训练至少推迟六周。你不在第 4 层工作，但这条教训可以往下传：循环复利得越快，其中的人类检查点就越重要。"
+  },
+  "why": {
+    "en": "**Why reflection alone fails.** A model checking its own reasoning has the same knowledge and the same blind spots that produced the error. Huang et al. found that without outside feedback, asking a model to “review and correct your answer” often turned right answers into wrong ones. Self-Refine works on tasks where the model can judge quality, so the judgment is the signal. Reflexion works on code because the unit tests are the signal. The design question for any loop is not “should Claude reflect?” but “what tells it that it was wrong?”\n\n**Why updates go to files, not to the conversation.** A lesson learned inside one context window disappears at compaction or at the next session. Reflexion's key move was to store reflections in a memory the next trial reads. Claude Code made that the default: auto memory saves notes on its own, skills keep procedures, hooks keep guarantees. Files also make the loop auditable. You can diff a CLAUDE.md change, revert a bad skill, and see exactly what the agent believed.\n\n**Why the judge is separated from the worker.** `/goal` hands the completion check to a fresh model rather than the one doing the work. The harness design post found a standalone, skeptical evaluator far easier to tune than a generator asked to criticize itself. Code Review reads its rules from the base branch, so a change cannot loosen its own judge. The same principle holds at every level of the ladder.\n\n**Why climb the ladder slowly.** A level-0 fix is cheap to get wrong: you see it and undo it. A level-3 change, such as a hook that blocks or a grader that approves, runs on every future run, so an error compounds quietly. Anthropic's own response to faster compounding at level 4 is more checkpoints, not fewer: delays, waiting periods and sign-off before major runs. In your repos the same holds at levels 1 to 3: the higher the target, the more the update deserves your review before it lands.",
+    "zh": "**为什么只靠反思会失败。** 模型检查自己的推理时，用的是产生错误的同一套知识和同一组盲点。Huang 等人发现，在没有外部反馈的情况下，让模型“检查并纠正你的答案”，经常会把正确答案改成错误答案。Self-Refine 之所以有效，是因为它的任务恰好是模型能判断质量的任务，判断本身就是信号。Reflexion 在代码上有效，是因为单元测试就是信号。所以任何循环的设计问题都不是“要不要让 Claude 反思？”，而是“什么东西会告诉它它错了？”\n\n**为什么更新要写进文件，而不是留在对话里。** 在一个上下文窗口里学到的教训，会在压缩时或下一个会话开始时消失。Reflexion 的关键一步，是把反思存进下一次尝试会读取的记忆里。Claude Code 把这变成了默认做法：自动记忆自己保存笔记，技能保存流程，钩子保存保证。文件还让循环变得可审计：你可以比较 CLAUDE.md 改动的差异，回滚一个糟糕的技能，并且确切看到智能体当时相信什么。\n\n**为什么要把裁判和干活的人分开。** `/goal` 把完成检查交给一个全新的模型，而不是正在干活的那个。harness 设计那篇文章发现，一个独立的、持怀疑态度的评估者，远比一个被要求自我批评的生成者容易调校。Code Review 从基础分支读取规则，所以一次改动无法放宽评判它自己的标准。同样的原则适用于阶梯的每一层。\n\n**为什么要慢慢往上爬。** 第 0 层的修复就算错了代价也小：你看得见，也能撤销。第 3 层的改动，比如一个会拦截的钩子、一个会放行的评审者，会在以后的每一次运行里生效，所以错误会悄悄复利。面对第 4 层更快的复利，Anthropic 自己的应对是更多检查点，而不是更少：推迟、等待期、重大训练前的签字批准。在你的仓库里，第 1 到第 3 层也一样：目标层级越高，这次更新就越值得你在它生效前审一遍。"
+  },
+  "rule": {
+    "en": "Every improvement loop needs a signal from outside the agent and an update written where the next run will read it. Without the first, reflection is rephrasing. Without the second, the lesson dies with the session.",
+    "zh": "每个改进循环都需要一个来自智能体之外的信号，以及一条写在下一次运行会读到的地方的更新。没有前者，反思只是换个说法；没有后者，教训会随会话一起消失。"
+  },
+  "trap": {
+    "en": "The trap is the self-congratulating loop. You ask Claude to “review your work and improve it”. It rereads its own output, finds some wording to tweak, and reports that the page is now better. No test ran, no one new looked at it, and nothing was saved. It feels like improvement because there is activity and a confident summary. The research says the same thing: self-correction without outside feedback often makes reasoning worse.\n\nThe second form is the lesson that never lands. A session ends with “next time I'll check X”, but nothing was written to memory, CLAUDE.md or a skill, so the next session repeats the mistake. That happened on this site: ds asked for more depth more than once, and the project's memory folder stayed empty.\n\nInstead, name the signal before the loop starts (which test, which rubric, whose approval). End every loop by asking “where does this lesson live now?” If the answer is “nowhere”, the loop did not finish.",
+    "zh": "陷阱是“自我表扬的循环”。你让 Claude “检查一下你的工作并改进它”。它重读自己的产出，找到几处措辞改一改，然后报告说页面变好了。没有跑任何测试，没有新的人看过，也没有保存任何东西。它让人觉得有改进，因为有动作、有一份自信的总结。研究的结论也一样：没有外部反馈的自我纠正，经常让推理变得更糟。\n\n第二种形式是“从未落地的教训”。会话以“下次我会检查 X”结束，但没有任何东西写进记忆、CLAUDE.md 或技能，于是下一个会话重复同样的错误。这个网站就发生过：ds 不止一次要求写得更深入，而这个项目的记忆文件夹一直是空的。\n\n正确做法：在循环开始前就说清楚信号（哪个测试、哪套评分标准、谁来批准）。每个循环结束时都问一句“这条教训现在存在哪里？”如果答案是“哪里都没有”，这个循环就没有完成。"
+  },
+  "analogy": {
+    "en": "A sports team after a match. Playing is acting. The scoreboard and the match video are the evaluation, and both sit outside the players. The film session is reflection: why did we concede that goal? The update is a change to the playbook, the training plan or the line-up. A team that only replays the match in their heads, with no video and no score, argues about memories. A team that watches the video but never changes the playbook loses the same way next week. And when the coach changes the training method itself, that is the recursive step: it changes how every future match is prepared.",
+    "zh": "想象一支球队赛后的样子。比赛就是行动。记分牌和比赛录像就是评估，而且两者都在球员之外。看录像复盘是反思：那个球我们为什么丢了？更新是修改战术手册、训练计划或首发阵容。一支只在脑子里回放比赛、没有录像也不看比分的球队，只能争论各自的记忆。一支看了录像却从不改战术手册的球队，下周还会以同样的方式输球。而当教练修改训练方法本身时，那就是递归的一步：它改变的是以后每一场比赛的准备方式。"
+  },
+  "analogyBreaks": {
+    "en": "Players remember the lesson even if nobody writes it down; Claude remembers nothing a file does not hold. And a team cannot rewrite its own scoreboard, but an agent with write access can edit the test that judges it. That is why the judge has to sit where the worker cannot reach.",
+    "zh": "球员就算没人写下来也会记得教训；Claude 不会记得任何文件里没有的东西。另外，球队改不了自己的记分牌，但有写权限的智能体可以修改评判它的测试。所以裁判必须放在干活的人够不着的地方。"
+  },
+  "timeline": [
+    {
+      "date": "1965",
+      "en": "I. J. Good, “Speculations Concerning the First Ultraintelligent Machine”: a machine that can improve machines could trigger an “intelligence explosion”. The idea behind the phrase recursive self-improvement.",
+      "zh": "I. J. Good 发表《关于第一台超智能机器的推测》：能改进机器的机器可能引发“智能爆炸”。这正是“递归自我改进”这个说法背后的想法。"
+    },
+    {
+      "date": "2022-03",
+      "en": "STaR: a model bootstraps its reasoning by fine-tuning on its own rationales that reached correct answers, and rationalizing the ones it got wrong. An update at the weights level.",
+      "zh": "STaR：模型用自己那些得出正确答案的推理过程做微调，并为做错的题补写推理，以此自举推理能力。这是权重层面的更新。",
+      "src": "https://arxiv.org/abs/2203.14465"
+    },
+    {
+      "date": "2023-03",
+      "en": "Reflexion: verbal lessons from failed trials go into an episodic memory that later trials read. No weight updates; 91% pass@1 on HumanEval.",
+      "zh": "Reflexion：失败尝试中的文字教训存进情景记忆，后续尝试会读取。不更新权重；HumanEval pass@1 达到 91%。",
+      "src": "https://arxiv.org/abs/2303.11366"
+    },
+    {
+      "date": "2023-03",
+      "en": "Self-Refine: draft, self-critique, revise, with one model. About 20% average gain on 7 tasks where the model can judge quality.",
+      "zh": "Self-Refine：同一个模型起草、自我批评、修改。在 7 个模型能够判断质量的任务上平均提升约 20%。",
+      "src": "https://arxiv.org/abs/2303.17651"
+    },
+    {
+      "date": "2023-05",
+      "en": "Voyager: a Minecraft agent writes code skills, checks them against the environment, and keeps the ones that work in a growing library.",
+      "zh": "Voyager：一个 Minecraft 智能体编写代码技能，用环境检验它们，并把有效的技能存入不断增长的技能库。",
+      "src": "https://arxiv.org/abs/2305.16291"
+    },
+    {
+      "date": "2023-10",
+      "en": "Huang et al.: large language models cannot yet self-correct reasoning without outside feedback; accuracy can drop. The case for an external signal.",
+      "zh": "Huang 等：大语言模型在没有外部反馈时还不能自我纠正推理，准确率甚至可能下降。这是“必须有外部信号”的依据。",
+      "src": "https://arxiv.org/abs/2310.01798"
+    },
+    {
+      "date": "2025-03",
+      "en": "METR measures the length of tasks AI can complete, doubling about every 7 months since 2019.",
+      "zh": "METR 测量 AI 能完成的任务时长，发现自 2019 年以来大约每 7 个月翻一倍。",
+      "src": "https://arxiv.org/abs/2503.14499"
+    },
+    {
+      "date": "2026-02-25",
+      "ver": "2.1.59",
+      "en": "Auto memory: Claude saves useful context to memory by itself. The level-1 update becomes a default instead of something you remember to ask for.",
+      "zh": "自动记忆：Claude 自己把有用的上下文存进记忆。第 1 层的更新从“你记得要求才会做”变成了默认行为。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-05-11",
+      "ver": "2.1.139",
+      "en": "/goal: a completion condition checked after every turn by a fresh model, not the one doing the work. The judge is separated from the worker.",
+      "zh": "/goal：每轮结束后由一个全新的模型检查完成条件，而不是由正在干活的模型检查。裁判和干活的人分开了。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-07-08",
+      "en": "Responsible Scaling Policy v3.4 takes effect, with an automated R&D threshold meant to capture the onset of dramatic recursive self-improvement.",
+      "zh": "负责任扩展政策 v3.4 生效，其中的“自动化研发”阈值旨在捕捉剧烈递归自我改进的开端。",
+      "src": "https://www.anthropic.com/responsible-scaling-policy"
+    },
+    {
+      "date": "2026-11-20",
+      "en": "METR's Q4 2026 update: combined doubling time near 3.6 months, with a wide confidence interval.",
+      "zh": "METR 2026 年第四季度更新：综合翻倍时间约 3.6 个月，置信区间很宽。",
+      "src": "https://metr.org/blog/2026-11-20-q4-2026-capability-update/"
+    },
+    {
+      "date": "2026-12-10",
+      "en": "Anthropic's AI R&D risk update: an internal model crosses the automated R&D threshold; models still cannot fully automate AI research; the next pretraining run is delayed at least six weeks.",
+      "zh": "Anthropic 的 AI 研发风险更新：一个内部模型越过自动化研发阈值；模型仍不能完全自动化 AI 研究；下一次预训练至少推迟六周。",
+      "src": "https://www.anthropic.com/dec-2026-aird-risk-update"
+    }
+  ],
+  "doNow": [
+    {
+      "title": { "en": "Name the signal before the work starts", "zh": "动手之前，先说清信号" },
+      "body": {
+        "en": "Make Claude commit to an outside check up front. If it can't name one, the task has no way to tell success from a confident summary.",
+        "zh": "让 Claude 事先承诺一个外部检查。如果它说不出来，这个任务就无法区分“成功”和“一份自信的总结”。"
+      },
+      "code": "Before you change anything, tell me what will show us the change worked: which command, test, screenshot or rubric, and what result counts as a pass. Then do the task and show me that evidence, not a summary.",
+      "codeZh": "在改任何东西之前，先告诉我用什么来证明改动有效：哪个命令、测试、截图或评分标准，以及什么结果算通过。然后再做这个任务，最后给我看那份证据，而不是一段总结。"
+    },
+    {
+      "title": { "en": "Turn the check into a completion condition", "zh": "把检查变成完成条件" },
+      "body": {
+        "en": "With `/goal`, a separate model checks the condition after every turn, and Claude keeps working until it is met. Write the condition as something visible in the transcript, such as command output.",
+        "zh": "用 `/goal` 时，每轮结束后会由另一个模型检查条件，Claude 会一直干到条件满足为止。把条件写成能在对话记录里看得到的东西，比如命令输出。"
+      },
+      "code": "/goal npm run build exits 0, and its output has been shown in this session after the last edit"
+    },
+    {
+      "title": { "en": "End every loop with an update", "zh": "每个循环都以一次更新收尾" },
+      "body": {
+        "en": "Ask where each lesson should live. Memory and CLAUDE.md changes are cheap to review; skills and hooks deserve a proposal first.",
+        "zh": "问清每条教训应该存在哪里。记忆和 CLAUDE.md 的改动审起来便宜；技能和钩子应该先提方案。"
+      },
+      "code": "We're done. List what went wrong or took more than one try in this session. For each, say whether the lesson belongs in auto memory, CLAUDE.md, a skill, or a hook, and why. Write the memory and CLAUDE.md ones now and show me the diff. Propose the skill and hook ones without creating them.",
+      "codeZh": "我们做完了。列出这个会话里出过错或者试了不止一次的地方。对每一条，说明这条教训应该放进自动记忆、CLAUDE.md、技能还是钩子，以及为什么。现在就把属于记忆和 CLAUDE.md 的写进去，给我看差异。属于技能和钩子的只提方案，先不要创建。"
+    },
+    {
+      "title": { "en": "Find the empty rung", "zh": "找出空着的那一级" },
+      "body": {
+        "en": "Most repos improve only at level 0. This shows which levels have nothing at all.",
+        "zh": "大多数仓库只在第 0 层改进。这一步能看出哪些层级完全是空的。"
+      },
+      "code": "Look at the last 20 commits, CLAUDE.md, the .claude folder and this project's memory folder. Classify each improvement as level 0 (output), 1 (instructions or memory), 2 (skill or tool) or 3 (harness: hooks, checks, subagents). Tell me which level is empty, and propose one level-1 and one level-2 update with the exact file contents.",
+      "codeZh": "看最近 20 次提交、CLAUDE.md、.claude 文件夹和这个项目的记忆文件夹。把每一次改进归类为第 0 层（产出）、第 1 层（指令或记忆）、第 2 层（技能或工具）或第 3 层（harness：钩子、检查、子智能体）。告诉我哪一层是空的，并提出一个第 1 层和一个第 2 层的更新，给出确切的文件内容。"
+    },
+    {
+      "title": { "en": "Get the level-3 tools", "zh": "装好第 3 层的工具" },
+      "body": {
+        "en": "`/doctor prompt-audit` needs v2.1.283 and `/claude-api harness-audit` needs v2.1.335. Check what you have, then update.",
+        "zh": "`/doctor prompt-audit` 需要 v2.1.283，`/claude-api harness-audit` 需要 v2.1.335。先看看你装的版本，再更新。"
+      },
+      "code": "claude --version\nclaude update"
+    }
+  ],
+  "yours": {
+    "project": "aiimplementation",
+    "en": "This site's own history is an improvement loop, and it shows which steps were missing. v1 (commit `a2b6766`, 11:50 on 2026-12-12) passed its build. The evaluation came from outside: ds called it very disappointing, with shallow content and a terrible UI. The reflection: the build checked that the site compiles, not that it teaches. The first update was at level 0: the agent loop section was rebuilt and pushed as `6f69db4`. This build adds level 3: `npm run audit` now runs inside the build, and the self-audit page records each version's weaknesses, so the next builder starts from them.\n\nLevel 1 is what stayed empty. ds asked for depth more than once, and `~/.claude/projects/C--Users-Peter-HP-git-aiimplementation/memory/` had no files, so every new session started without that lesson. The first note, `feedback-depth-bar.md`, was written today. Across your machine the same gap repeats: only 6 of the 72 entries in `~/git` have a CLAUDE.md, so most of your repos have no level-1 target at all. And you run Claude Code 2.1.332, three releases short of `harness-audit`; run `claude update` before the weekly audit in the last page of this section.",
+    "zh": "这个网站自己的历史就是一个改进循环，而且它暴露了缺了哪几步。v1（提交 `a2b6766`，2026-12-12 11:50）构建通过了。评估来自外部：ds 说它非常令人失望，内容浅、界面糟糕。反思：构建只检查了网站能不能编译，没有检查它能不能教会人。第一次更新在第 0 层：重写了智能体循环板块，以 `6f69db4` 推送。这次构建加上了第 3 层：`npm run audit` 现在在构建过程中运行，自我审计页面记录每一版的弱点，让下一位构建者从这些弱点出发。\n\n一直空着的是第 1 层。ds 不止一次要求写得更深入，而 `~/.claude/projects/C--Users-Peter-HP-git-aiimplementation/memory/` 里一个文件都没有，所以每个新会话开始时都不知道这条教训。第一条笔记 `feedback-depth-bar.md` 是今天才写的。在你整台机器上，同样的缺口反复出现：`~/git` 里的 72 个条目中只有 6 个有 CLAUDE.md，所以你的大多数仓库根本没有第 1 层的目标。另外，你装的 Claude Code 是 2.1.332，距离 `harness-audit` 还差三个版本；在做本板块最后一页的每周审计之前，先运行 `claude update`。"
+  },
+  "check": [
+    {
+      "q": {
+        "en": "Self-Refine gained about 20% with no outside feedback, yet Huang et al. found self-correction can hurt. How can both be true?",
+        "zh": "Self-Refine 没有外部反馈也提升了约 20%，而 Huang 等人却发现自我纠正可能有害。两者怎么可能同时成立？"
+      },
+      "a": {
+        "en": "Self-Refine's tasks (dialogue, readability, sentiment) are ones where the model can judge quality, so its own judgment is a real signal. On reasoning tasks the model has no better way to check than the one that produced the error, so without an outside check it can change right answers as easily as wrong ones.",
+        "zh": "Self-Refine 的任务（对话、可读性、情感）是模型能判断质量的任务，所以它自己的判断就是真实的信号。在推理任务上，模型没有比“产生错误的那套方法”更好的检查方式，所以没有外部检查时，它改对的答案和改错的答案一样容易。"
+      }
+    },
+    {
+      "q": {
+        "en": "Reflexion never changes the model's weights. What makes it recursive rather than plain iteration?",
+        "zh": "Reflexion 从不改变模型权重。是什么让它成为递归，而不只是普通的迭代？"
+      },
+      "a": {
+        "en": "Its update target is the agent's memory, which every later trial reads. One reflection changes all the attempts after it, not just one output. That is a level-1 update.",
+        "zh": "它的更新目标是智能体的记忆，之后的每一次尝试都会读取。一条反思改变的是之后的所有尝试，而不只是一个产出。这是第 1 层的更新。"
+      }
+    },
+    {
+      "q": {
+        "en": "Why does /goal use a separate model to check the condition instead of the model doing the work?",
+        "zh": "为什么 /goal 用另一个模型来检查条件，而不是让干活的模型自己检查？"
+      },
+      "a": {
+        "en": "The worker is a poor judge of its own completion: it shares the blind spots that produced the work, and it is the one that wants to stop. A fresh model that reads only the transcript is independent of both.",
+        "zh": "干活的模型不擅长判断自己是否完成：它和产出工作的那套思路有同样的盲点，而且想停下来的正是它。一个只读对话记录的全新模型，与这两点都无关。"
+      }
+    },
+    {
+      "q": {
+        "en": "A session ends with Claude saying “next time I'll check the Chinese pages too.” Did the improvement loop finish?",
+        "zh": "一个会话以 Claude 说“下次我也会检查中文页面”结束。这个改进循环完成了吗？"
+      },
+      "a": {
+        "en": "No. Nothing persisted. Until the lesson is in memory, CLAUDE.md, a skill or an automated check, the next session starts without it.",
+        "zh": "没有。什么都没有保存下来。在这条教训进入记忆、CLAUDE.md、技能或自动检查之前，下一个会话开始时都不会知道它。"
+      }
+    },
+    {
+      "q": {
+        "en": "Why should a level-3 change get more review than a level-0 fix?",
+        "zh": "为什么第 3 层的改动应该比第 0 层的修复审得更仔细？"
+      },
+      "a": {
+        "en": "It runs on every future run. A wrong hook or a lenient grader compounds quietly across all of them, while a bad level-0 fix shows up once and is easy to undo.",
+        "zh": "因为它会在以后的每一次运行里生效。一个写错的钩子或一个过于宽松的评审者，会在所有运行中悄悄复利；而一个糟糕的第 0 层修复只出现一次，而且很容易撤销。"
+      }
+    }
+  ],
+  "sources": [
+    { "t": "STaR: Bootstrapping Reasoning With Reasoning (2022-03)", "u": "https://arxiv.org/abs/2203.14465", "k": "paper" },
+    { "t": "Reflexion: Language Agents with Verbal Reinforcement Learning (2023-03)", "u": "https://arxiv.org/abs/2303.11366", "k": "paper" },
+    { "t": "Self-Refine: Iterative Refinement with Self-Feedback (2023-03)", "u": "https://arxiv.org/abs/2303.17651", "k": "paper" },
+    { "t": "Voyager: An Open-Ended Embodied Agent with Large Language Models (2023-05)", "u": "https://arxiv.org/abs/2305.16291", "k": "paper" },
+    { "t": "Large Language Models Cannot Self-Correct Reasoning Yet (2023-10)", "u": "https://arxiv.org/abs/2310.01798", "k": "paper" },
+    { "t": "METR: Measuring AI Ability to Complete Long Software Tasks (2025-03)", "u": "https://arxiv.org/abs/2503.14499", "k": "paper" },
+    { "t": "METR: Q4 2026 capability update (2026-11-20)", "u": "https://metr.org/blog/2026-11-20-q4-2026-capability-update/", "k": "post" },
+    { "t": "Anthropic Responsible Scaling Policy v3.4 (2026-07-08)", "u": "https://www.anthropic.com/responsible-scaling-policy", "k": "docs" },
+    { "t": "Anthropic AI R&D risk update (2026-12-10)", "u": "https://www.anthropic.com/dec-2026-aird-risk-update", "k": "post" },
+    { "t": "Claude Code docs: /goal", "u": "https://code.claude.com/docs/en/goal", "k": "docs" },
+    { "t": "Harness design for long-running application development (2026-03-24)", "u": "https://www.anthropic.com/research/harness-design-long-running-apps", "k": "post" },
+    { "t": "Claude Code CHANGELOG", "u": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md", "k": "changelog" }
+  ],
+  "related": ["memory-dreaming", "eval-loops", "limits-safety"]
+}

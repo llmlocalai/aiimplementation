@@ -1,0 +1,433 @@
+{
+  "id": "h4-context",
+  "track": "harness",
+  "order": 5,
+  "title": {
+    "en": "Step 4 · Context: the prompt is the bill",
+    "zh": "第 4 步 · 上下文：提示词就是账单"
+  },
+  "hook": {
+    "en": "The API remembers nothing, so every step resends the whole conversation. Cost grows with the square of the number of steps, and quality decays as the window fills. Cache what never changes, cut what comes in, and compact before the price step.",
+    "zh": "API 什么都不记得，所以每一步都要把整段对话重新发一遍。成本随步数的平方增长，窗口越满质量越差。缓存不变的部分，截断进来的内容，在价格台阶之前压缩。"
+  },
+  "minutes": 22,
+  "lastChecked": "2026-12-12",
+  "credit": {
+    "en": "Step 4 of Tejas Kumar's workshop \"Build a Coding Agent Harness From an Empty Loop\" (AI Engineer Code Summit 2026). Code from TejasQ/harness-workshop, MIT. Explanation, derivations and worked numbers written for this site.",
+    "zh": "本课对应 Tejas Kumar 的工作坊《从一个空循环构建编程智能体框架》（AI Engineer Code Summit 2026）第 4 步。代码来自 TejasQ/harness-workshop（MIT 许可）。讲解、推导和数字演算由本站撰写。"
+  },
+  "stage": 4,
+  "breaks": "overflow",
+  "widgets": [
+    "cache-cost"
+  ],
+  "narration": [
+    {
+      "focus": "messages",
+      "en": "Start with one fact. The model has no memory between calls. Every time the loop goes round, the harness sends the entire history again: system prompt, tools, every message, every tool result.",
+      "zh": "先记住一个事实：两次调用之间，模型没有任何记忆。循环每转一圈，框架都要把全部历史重新发一遍：系统提示词、工具定义、每条消息、每个工具结果。"
+    },
+    {
+      "focus": "messages",
+      "en": "So step 10 pays for steps 1 to 9 again. Add the steps up and the total is a triangle number. The bill grows with the square of the step count, not linearly.",
+      "zh": "所以第 10 步要为第 1 到第 9 步再付一次钱。把每一步加起来，总量是一个三角数。账单随步数的平方增长，而不是线性增长。"
+    },
+    {
+      "focus": "cache",
+      "en": "Watch the cache. The front of every request is identical to the last one. If we mark it cacheable, the provider keeps it warm and charges a tenth of the price to read it again.",
+      "zh": "看缓存。每个请求的前半段都和上一次一模一样。只要把它标为可缓存，服务端就会把它保留下来，再次读取只收十分之一的价格。"
+    },
+    {
+      "focus": "cache",
+      "en": "The cache is a prefix match. Change one byte early in the prompt, a timestamp in the system prompt for example, and everything after it is a miss. That is why the system prompt is frozen.",
+      "zh": "缓存按前缀匹配。只要提示词靠前的位置改了一个字节，比如系统提示词里放了时间戳，后面的一切都会未命中。这就是系统提示词必须冻结的原因。"
+    },
+    {
+      "focus": "tools",
+      "en": "Next, the door the context comes in through. One tool result can be a whole lockfile. fit() cuts it at 12,000 characters and tells the model how to ask for less.",
+      "zh": "接下来是上下文进来的那扇门。一个工具结果可能就是整个 lockfile。fit() 在 12,000 个字符处截断，并告诉模型怎样请求更小的一块。"
+    },
+    {
+      "focus": "compact",
+      "en": "Now the cliff. On Haiku 5.5, a prompt past 100,000 tokens is billed at five times the rate for every token in it. So the harness asks the server to compact at 90,000, before the step, not after.",
+      "zh": "现在是悬崖。在 Haiku 5.5 上，提示词一旦超过 100,000 个 token，这次请求里的每个 token 都按五倍计费。所以框架让服务端在 90,000 时就压缩，赶在台阶之前，而不是之后。"
+    },
+    {
+      "focus": "compact",
+      "en": "Compaction replaces older turns with a summary block. The block comes back in the response content, and the harness must keep it in history, or the summary is lost.",
+      "zh": "压缩会用一个摘要块替换较早的轮次。这个块出现在响应内容里，框架必须把它留在历史中，否则摘要就丢了。"
+    },
+    {
+      "focus": "context",
+      "en": "Cost is half the story. A full window also degrades attention. Ask the model to start every reply with Roger. When it forgets, early instructions have lost their grip.",
+      "zh": "成本只是一半。窗口装满还会削弱注意力。让模型每次回答都以 Roger 开头。当它忘了这样做，说明早先的指令已经失去了约束力。"
+    },
+    {
+      "focus": "context",
+      "en": "The rule for the rest of the course: treat the context window as the scarcest resource you have. Everything that enters it should earn its place.",
+      "zh": "这门课剩下部分的规则：把上下文窗口当作你最稀缺的资源。进入其中的每一样东西都必须配得上它的位置。"
+    }
+  ],
+  "see": {
+    "en": "Run step 3 of the harness and ask it to read every file in the repo and summarise the project. The cost line under each call keeps climbing even though each step only reads one more file. The first call sends about 864 prompt tokens. A few dozen calls later one call sends 28,072 prompt tokens, none of them cached, and the run has spent about two cents (the figures shown in the talk). The model reaches the pnpm lockfile, a single file that is far larger than anything else, and the result either floods the window or the model wanders.\n\nNow run step 4 with the same prompt. Three things look different. The cost line has a new number, cached tokens, and it grows with every call while the dollar figure grows much more slowly. The lockfile result arrives cut, with a note at the end: `[cut: N more characters. Ask for a smaller part.]`, and the model responds by reading it in slices with `sed`. If you push the conversation long enough, a line appears: `! compacted: older turns are now a summary`. The run uses more tokens than before and costs less. Understanding why that is not a contradiction is the whole lesson.",
+    "zh": "运行框架的第 3 步，让它读完仓库里的每个文件并总结项目。每次调用下方的成本行都在上涨，尽管每一步只多读一个文件。第一次调用发送约 864 个提示词 token。几十次调用之后，单次调用要发送 28,072 个提示词 token，其中没有一个被缓存，整次运行花了大约两美分（演讲中展示的数字）。模型读到 pnpm 的 lockfile，这一个文件比其他所有文件都大得多，结果要么灌满窗口，要么让模型跑偏。\n\n现在用同样的提示词运行第 4 步。有三处不同。成本行多了一个数字：已缓存 token，它随每次调用增长，而美元数字增长得慢得多。lockfile 的结果被截断后才到达，末尾附了一句：`[cut: N more characters. Ask for a smaller part.]`，模型的反应是用 `sed` 分段读取。如果对话持续得足够久，会出现一行：`! compacted: older turns are now a summary`。这次运行用了比之前更多的 token，却花得更少。理解这为什么不矛盾，就是这一课的全部。"
+  },
+  "inside": {
+    "en": "### 1. Why the bill is quadratic\n\nThe Messages API is stateless. The `messages` array in your process is the only memory, and every call sends all of it. Let `S` be the fixed part (tool definitions plus system prompt) and let each step add `k` new tokens (the model's tool call plus the tool result). Call `i` sends `S + i·k` tokens. Over `n` calls the input you pay for is:\n\n```\nT(n) = Σ_{i=1..n} (S + i·k) = n·S + k · n(n+1)/2\n```\n\nThe second term dominates: it is a triangle number, about `k·n²/2`. Double the steps and you roughly quadruple the bill. Worked example (our calculation): `S = 3,000`, `k = 2,000`, `n = 40` gives `120,000 + 2,000 · 820 = 1,760,000` input tokens. At Haiku 5.5's $0.10 per million that is **$0.176** for input alone.\n\n### 2. What the cache actually stores\n\nA cache hit is a **prefix match** over the exact rendered request, in a fixed order: tools, then system, then messages. With `cache_control: { type: \"ephemeral\" }` at the top level, the API caches everything up to the newest message, so on call `i` the previous `S + (i−1)·k` tokens are read from cache and only the new `k` are written. Price them separately (Haiku 5.5: cache read $0.01, cache write $0.125, uncached input $0.10 per million):\n\n```\nreads  = Σ (S + (i−1)·k) = n·S + k · n(n−1)/2   → 1,677,000 tok × $0.01  = $0.0168\nwrites = S + n·k                                  →    83,000 tok × $0.125 = $0.0104\ntotal  ≈ $0.027   vs   $0.176 uncached   (≈ 6.5× cheaper, our calculation)\n```\n\nThe triangle is still there, it just costs a tenth as much. That is how a run can use *more* tokens and cost *less*: counting tokens without separating fresh input from cached input gives the wrong answer about cost.\n\nThree mechanics decide whether you get that discount:\n\n| Mechanic | What it means for the harness |\n|---|---|\n| Prefix match | One changed byte early (a date in the system prompt, tools in a different order) invalidates everything after it. The repo's comment: nothing here may change between calls, or the cache starts over. |\n| TTL | The default cache lives 5 minutes from the request, and each read refreshes it. A person who pauses for 6 minutes pays a full write again. A 1-hour TTL costs 2× to write instead of 1.25×. |\n| Minimum prefix | Very short prompts are not cached at all (512 tokens on the newest models). A 30-line toy prompt never benefits. |\n\nBreak-even: a 5-minute write costs 1.25× and each later read 0.1×, so the cache pays for itself on the second request.\n\n### 3. The price step: why 90,000 and not 150,000\n\nHaiku 5.5 charges $0.10/$0.50 per million up to a 100,000-token prompt and $0.50/$2.50 beyond it, for every token of that request. That is a cliff, not a slope (our calculation):\n\n```\nprompt = 100,000 tok  → 100,000 × $0.10/M = $0.0100\nprompt = 101,000 tok  → 101,000 × $0.50/M = $0.0505   (one more file: 5× the call)\n```\n\nServer compaction (`compact_20260112`, beta `compact-2026-01-12`) watches `input_tokens` and, past the trigger, replaces older turns with a summary. The API's default trigger is 150,000, which is past the cliff, so the harness sets 90,000: compaction must happen **before** the price step, with a 10,000-token margin because the next tool result arrives before the next check. The summary comes back as a `compaction` block inside `response.content`; because the harness pushes the whole content back into history, the block survives. Push only the text and you silently drop it.\n\n### 4. Compact at the source\n\nCompaction is lossy and happens late. The cheapest token is the one that never enters. `fit()` cuts any tool result above `MAX_RESULT = 12,000` characters (roughly 3,000 tokens at about 4 characters per token, our estimate) and appends how much was cut and what to do next. The note matters more than the cut: it turns a dead end into an instruction, and the model chooses a reading strategy (`sed -n`, `head`, a narrower `grep`) without the harness having to know anything about file formats.\n\n### 5. The second cost: attention\n\nEven at zero price a long context is not free. Every token competes for attention with every other, and instructions placed early lose influence as material piles up, sometimes called context rot. The workshop write-up gives a cheap probe: tell the model to begin every reply with \"Roger\" and keep going; the turn where it stops is a rough marker that early instructions no longer hold. Compaction and `fit()` defend quality as well as money.\n\n### 6. Putting it together\n\n| Lever | Attacks | Cost |\n|---|---|---|\n| Cache the stable prefix | price per resent token (≈10× cheaper) | must freeze tools and system |\n| `fit()` at the source | size of `k` per step | model may need extra calls to page |\n| Compact at 90k | the cliff and context rot | summary may lose detail |\n| Phases (next step) | the `n²` itself | needs good briefs |\n\nNote what none of the three levers in this step does: the triangle `n²` remains. Only shortening the conversation itself attacks it, which is the next step.",
+    "zh": "### 1. 为什么账单是平方级的\n\nMessages API 是无状态的。你进程里的 `messages` 数组是唯一的记忆，每次调用都要把它全部发出去。设 `S` 为固定部分（工具定义加系统提示词），每一步新增 `k` 个 token（模型的工具调用加上工具结果）。第 `i` 次调用发送 `S + i·k` 个 token。`n` 次调用中你要付费的输入为：\n\n```\nT(n) = Σ_{i=1..n} (S + i·k) = n·S + k · n(n+1)/2\n```\n\n第二项占主导：它是一个三角数，约为 `k·n²/2`。步数翻倍，账单大约翻四倍。演算示例（本站计算）：`S = 3,000`，`k = 2,000`，`n = 40`，得到 `120,000 + 2,000 · 820 = 1,760,000` 个输入 token。按 Haiku 5.5 每百万 $0.10 计算，仅输入就要 **$0.176**。\n\n### 2. 缓存实际存的是什么\n\n缓存命中是对精确渲染后请求的**前缀匹配**，顺序固定：先工具，再系统提示词，再消息。在顶层设置 `cache_control: { type: \"ephemeral\" }` 后，API 会缓存直到最新一条消息为止的全部内容，所以第 `i` 次调用时，之前的 `S + (i−1)·k` 个 token 从缓存读取，只有新增的 `k` 个被写入。分开计价（Haiku 5.5：缓存读取 $0.01，缓存写入 $0.125，未缓存输入 $0.10，均为每百万 token）：\n\n```\n读取 = Σ (S + (i−1)·k) = n·S + k · n(n−1)/2   → 1,677,000 tok × $0.01  = $0.0168\n写入 = S + n·k                                →    83,000 tok × $0.125 = $0.0104\n合计 ≈ $0.027   对比   未缓存 $0.176   （约便宜 6.5 倍，本站计算）\n```\n\n三角形依然存在，只是价格变成了十分之一。这就是一次运行可以用*更多* token 却花*更少*钱的原因：不区分新输入和缓存输入地数 token，会对成本得出错误结论。\n\n三个机制决定你能否拿到这个折扣：\n\n| 机制 | 对框架意味着什么 |\n|---|---|\n| 前缀匹配 | 靠前位置改动一个字节（系统提示词里的日期、换了顺序的工具），之后的一切都失效。仓库里的注释说：这里的任何东西都不能在调用之间改变，否则缓存从头开始。 |\n| TTL | 默认缓存从请求开始存活 5 分钟，每次读取会刷新它。一个人停顿 6 分钟，就要重新付一次完整写入。1 小时 TTL 的写入价格是 2 倍而不是 1.25 倍。 |\n| 最小前缀 | 很短的提示词根本不会被缓存（最新模型为 512 个 token）。30 行的玩具提示词永远享受不到。 |\n\n盈亏平衡：5 分钟写入花 1.25 倍，之后每次读取 0.1 倍，所以缓存在第二次请求时就回本了。\n\n### 3. 价格台阶：为什么是 90,000 而不是 150,000\n\nHaiku 5.5 在提示词不超过 100,000 个 token 时按每百万 $0.10/$0.50 计费，超过后按 $0.50/$2.50 计费，而且适用于那次请求的每一个 token。这是悬崖，不是斜坡（本站计算）：\n\n```\n提示词 = 100,000 tok  → 100,000 × $0.10/M = $0.0100\n提示词 = 101,000 tok  → 101,000 × $0.50/M = $0.0505   （多读一个文件：这次调用贵 5 倍）\n```\n\n服务端压缩（`compact_20260112`，beta `compact-2026-01-12`）监视 `input_tokens`，超过触发值后用摘要替换较早的轮次。API 的默认触发值是 150,000，已经在悬崖之后，所以框架设为 90,000：压缩必须发生在价格台阶**之前**，并留出 10,000 个 token 的余量，因为下一个工具结果会在下一次检查之前到来。摘要以 `compaction` 块的形式出现在 `response.content` 里；因为框架把完整内容推回历史，这个块得以保留。如果只推文本，你会悄无声息地把它丢掉。\n\n### 4. 在源头压缩\n\n压缩是有损的，而且发生得晚。最便宜的 token 是从未进入的那个。`fit()` 会截断任何超过 `MAX_RESULT = 12,000` 个字符的工具结果（按每个 token 约 4 个字符计，大约 3,000 个 token，本站估算），并附上被截掉多少、下一步该怎么做。这句说明比截断本身更重要：它把死胡同变成了一条指令，模型会自己选择读取策略（`sed -n`、`head`、更窄的 `grep`），框架完全不需要了解文件格式。\n\n### 5. 第二种成本：注意力\n\n即使价格为零，长上下文也不是免费的。每个 token 都在和其他所有 token 争夺注意力，放在前面的指令会随着材料堆积而失去影响力，这有时被称为上下文腐化（context rot）。工作坊的文字稿给了一个廉价的探针：让模型每次回答都以 \"Roger\" 开头，然后继续对话；它停止这样做的那一轮，大致标志着早期指令已不再起作用。压缩和 `fit()` 守护的不只是钱，还有质量。\n\n### 6. 合在一起\n\n| 杠杆 | 针对 | 代价 |\n|---|---|---|\n| 缓存稳定前缀 | 每个重发 token 的价格（约便宜 10 倍） | 必须冻结工具和系统提示词 |\n| 在源头 `fit()` | 每步的 `k` 有多大 | 模型可能需要额外调用来分页读取 |\n| 在 90k 时压缩 | 悬崖和上下文腐化 | 摘要可能丢失细节 |\n| 分阶段（下一步） | `n²` 本身 | 需要好的任务简报 |\n\n注意这一步的三个杠杆都没有做到的事：三角形 `n²` 仍然存在。只有缩短对话本身才能对付它，这就是下一步。"
+  },
+  "why": {
+    "en": "Each choice in `context.ts` is the cheapest answer to a specific pressure.\n\n**One top-level `cache_control` instead of hand-placed breakpoints.** The API allows marking individual blocks, but in an agent the conversation's end moves every call. Automatic caching up to the newest message means the harness never has to decide where the breakpoint goes, and it cannot forget to move it. The price of this convenience is a discipline: the prefix must be byte-stable, so `SYSTEM` is a constant, the tool list is built once, and nothing volatile (dates, random IDs, the current directory listing) is ever placed above the conversation.\n\n**Cut at the source rather than summarise.** A summary costs a model call and loses detail you cannot predict. A cut costs nothing, is deterministic, and tells the model exactly what it did not see. Because the agent can run `sed` or read a smaller range, the cut is not lossy in the end, only deferred: the information is still reachable, on demand. This is the same idea Claude Code uses when it reads files in ranges rather than whole.\n\n**Server compaction rather than client-side summarising.** Doing compaction yourself means another model call, a prompt to write and maintain, and a choice about what to keep. The server-side edit runs inside the same request and returns its result as a block. The harness's only job is to keep that block, which it already does because it pushes whole content.\n\n**90,000, not the default.** A threshold is a design decision tied to a price sheet. The default exists for general use; the harness knows its model's pricing and puts the trigger below its cliff. If you switch models (step 6) the number should be revisited, which is why it is a named constant with the reason in a comment.\n\n**Print cost on every call.** You cannot manage what you do not see. The cost line made the cache's effect visible in the demo, and it doubles as the input to the token budget from step 3, so the budget and the bill are computed from the same numbers.",
+    "zh": "`context.ts` 里的每个选择，都是针对某种具体压力的最便宜的答案。\n\n**一个顶层 `cache_control`，而不是手动放置断点。** API 允许标记单个块，但在智能体里，对话的末尾每次调用都在移动。自动缓存到最新消息，意味着框架永远不用决定断点放在哪里，也不会忘记移动它。这种便利的代价是一种纪律：前缀必须逐字节稳定，所以 `SYSTEM` 是常量，工具列表只构建一次，任何易变的东西（日期、随机 ID、当前目录列表）都绝不放在对话之上。\n\n**在源头截断，而不是做摘要。** 摘要要花一次模型调用，还会丢失你无法预料的细节。截断不花钱，是确定性的，并且明确告诉模型它没看到什么。因为智能体可以运行 `sed` 或读取更小的范围，截断最终并没有丢失信息，只是推迟了：信息仍然可以按需获取。Claude Code 按行范围读取文件而不是整读，用的也是同样的思路。\n\n**服务端压缩，而不是客户端做摘要。** 自己做压缩意味着多一次模型调用、一段要编写和维护的提示词，以及决定保留什么。服务端的编辑在同一个请求里完成，并把结果作为一个块返回。框架唯一要做的就是保留这个块，而它本来就会这样做，因为它推回的是完整内容。\n\n**90,000，而不是默认值。** 阈值是与价目表绑定的设计决策。默认值面向通用场景；框架知道自己模型的价格，于是把触发点放在悬崖之下。如果你换模型（第 6 步），这个数字就应当重新审视，这就是为什么它是一个具名常量，并在注释里写明了原因。\n\n**每次调用都打印成本。** 看不见的东西就无法管理。成本行在演示里让缓存的效果一目了然，同时它也是第 3 步中 token 预算的输入，所以预算和账单来自同一组数字。"
+  },
+  "rule": {
+    "en": "Treat the context window as the scarcest resource in the system: keep the prefix byte-stable so it caches, stop large inputs at the door with a note on how to get the rest, and set compaction below your model's price cliff, not at the default.",
+    "zh": "把上下文窗口当作系统中最稀缺的资源：保持前缀逐字节稳定以便缓存，在门口拦下大块输入并附上获取其余部分的说明，把压缩阈值设在你所用模型的价格悬崖之下，而不是用默认值。"
+  },
+  "trap": {
+    "en": "**The silent cache miss.** Someone adds `Today is ${new Date()}` to the system prompt to be helpful. Every call now has a different prefix, the cached count drops to zero, and the bill goes up about sixfold with no error anywhere. The same happens when tools are built from an object whose key order changes, or when a tool description includes a file count. The only defence is to watch the cached-token number; if it stops growing between calls, find the byte that changed.\n\n**Dropping the compaction block.** A harness that stores only `response.content.filter(b => b.type === \"text\")` works perfectly until the first compaction, after which the summary is gone and the next call sends the uncompacted history again, straight over the cliff.\n\n**Cutting without telling.** Truncating a tool result silently is worse than not truncating: the model believes it saw the whole file and reasons confidently from half of it. The note is what makes the cut safe.\n\n**Believing compaction makes long loops reliable.** It fixes cost and slows the quality decay. It does nothing about the fact that a long chain of steps compounds small error rates, which is the next lesson.",
+    "zh": "**无声的缓存未命中。** 有人好心在系统提示词里加了 `Today is ${new Date()}`。从此每次调用的前缀都不同，缓存数降为零，账单涨了约六倍，却没有任何报错。用键顺序会变化的对象来构建工具，或者在工具描述里写入文件数量，也会发生同样的事。唯一的防线是盯住已缓存 token 数；如果它在两次调用之间不再增长，就去找那个改变了的字节。\n\n**丢掉压缩块。** 一个只保存 `response.content.filter(b => b.type === \"text\")` 的框架，在第一次压缩之前一切完美；压缩之后摘要消失，下一次调用又会把未压缩的历史整个发出去，直接冲下悬崖。\n\n**截断却不说明。** 悄悄截断工具结果比不截断更糟：模型以为自己看到了整个文件，并基于一半内容自信地推理。正是那句说明让截断变得安全。\n\n**以为压缩能让长循环变可靠。** 它解决了成本，减缓了质量衰减。但它对另一件事无能为力：一长串步骤会把微小的错误率复利放大。这是下一课的内容。"
+  },
+  "analogy": {
+    "en": "A lawyer who bills by the page and has no memory. Before every question you must hand over the entire case file, and you pay for every page they reread. Caching is the lawyer keeping yesterday's binder on the desk and charging only to glance at it. `fit()` is the clerk who refuses to file a 500-page exhibit and instead writes \"exhibit too large, request the pages you need\". Compaction is replacing the first three binders with a two-page brief before the file gets heavy enough to be billed at the premium rate.",
+    "zh": "一位按页计费、而且没有记忆的律师。每问一个问题之前，你都必须把整份案卷交给他，他重读的每一页你都要付钱。缓存相当于律师把昨天的卷宗留在桌上，只收瞄一眼的费用。`fit()` 是那位拒绝归档 500 页附件的书记员，他写下一句“附件过大，请索取你需要的页码”。压缩则是在案卷厚到要按高价计费之前，用一份两页的摘要替换掉前三本卷宗。"
+  },
+  "analogyBreaks": {
+    "en": "A lawyer who reads a binder twice understands it better; a model rereading a longer context understands its early parts worse, because attention is spread thinner. And a real brief is written by someone who knows which facts will matter later; a compaction summary is written without knowing the next question, so a detail that looked unimportant may be gone exactly when you need it.",
+    "zh": "律师把卷宗读两遍会理解得更好；而模型重读更长的上下文，对前面部分的理解反而更差，因为注意力被摊得更薄。另外，真正的摘要是由知道哪些事实日后重要的人写的；压缩摘要在写的时候并不知道下一个问题是什么，所以一个看起来不重要的细节，可能恰好在你需要它时已经不见了。"
+  },
+  "experts": {
+    "en": "**Context is a budget with diminishing returns.** Anthropic's applied-AI engineers describe context engineering as finding the smallest set of high-signal tokens that makes the desired outcome likely. The reasoning: transformers relate every token to every other, so each added token dilutes the rest, and models show measurable recall decay as the window grows. Their recommended moves map exactly onto this step: compaction for long conversations, keeping tool outputs lean, structured notes outside the window, and sub-agents that return condensed results (the next step). The practical heuristic they push is to start from the minimum and add context only when a failure shows it is missing.\n\n**Just-in-time beats up-front.** The same writing argues for loading data at the moment it is needed, through tools, rather than stuffing everything in at the start. `fit()` with a note is a small instance: the harness does not preload or pre-summarise the lockfile; it gives the model a handle (\"ask for a smaller part\") and lets it page. Claude Code works this way with file reads by line range and searches that return paths before contents. A useful test for any tool you write: what is the largest result it can return, and what does the model see when that happens?\n\n**The window as working memory.** Andrej Karpathy's public framing of an LLM as the processor of a new kind of operating system treats the context window as its RAM: small, fast, expensive, and wiped between programs. Seen that way, caching is a memory hierarchy, compaction is swapping, and `fit()` is refusing to load a file larger than memory. The analogy is a design tool: when you are unsure where some information should live, ask whether it belongs in RAM (context), on disk (files the agent can read), or nowhere.\n\n**Read the price sheet as a design document.** The speaker's choice of 90,000 comes straight from the pricing table. Experienced builders treat pricing tiers, cache TTLs and minimum cacheable sizes as constraints that shape architecture, the way a systems engineer treats cache line sizes. When the sheet changes (a new model, a different tier), the constants change, and the reasons should be written next to them so the next person knows what to recompute.\n\n**Measure, then believe.** The talk's write-up notes that dollar totals varied across runs and the model batched reads differently with the same instructions; the two-to-threefold saving it showed is an illustration, not a law. The expert habit is to log cached and uncached tokens per call and compare runs on the same task before claiming a saving.",
+    "zh": "**上下文是一份收益递减的预算。** Anthropic 的应用 AI 工程师把上下文工程描述为：找到最小的一组高信号 token，使期望的结果最有可能出现。理由是：Transformer 会把每个 token 与其他所有 token 关联，所以每多一个 token 都会稀释其余部分，而且随着窗口变大，模型的回忆能力会出现可测量的衰减。他们推荐的做法与这一步一一对应：长对话用压缩，工具输出保持精简，在窗口之外做结构化笔记，以及返回浓缩结果的子智能体（下一步）。他们力推的实用经验是：从最少开始，只有当某个失败表明缺了什么时才添加上下文。\n\n**即时加载胜过预先塞满。** 同样的文章主张在需要的那一刻通过工具加载数据，而不是一开始就把一切塞进去。带说明的 `fit()` 就是一个小例子：框架不预先加载、不预先总结 lockfile，而是给模型一个把手（“请求更小的一块”），让它自己分页。Claude Code 也这样工作：按行范围读文件，搜索先返回路径再返回内容。对你写的任何工具都可以做一个有用的检验：它可能返回的最大结果是什么？那时模型看到的是什么？\n\n**窗口就是工作内存。** Andrej Karpathy 公开提出过一种框架：把 LLM 看作一种新型操作系统的处理器，上下文窗口就是它的 RAM：小、快、贵，而且在程序之间会被清空。这样看，缓存是一种存储层级，压缩是换页，`fit()` 是拒绝加载比内存还大的文件。这个类比是一种设计工具：当你不确定某条信息该放在哪里时，问一问它属于 RAM（上下文）、磁盘（智能体能读取的文件），还是哪里都不该放。\n\n**把价目表当作设计文档来读。** 讲者选择 90,000 直接来自价格表。有经验的构建者把价格档位、缓存 TTL 和最小可缓存大小当作塑造架构的约束，就像系统工程师对待缓存行大小。当价目表变化（新模型、不同档位），常量也要变，而理由应当写在常量旁边，让下一个人知道该重新计算什么。\n\n**先测量，再相信。** 演讲的文字稿指出，各次运行的美元总额并不一致，而且在同样的指令下模型分批读取的方式也不同；它展示的两到三倍节省只是一个示意，而不是定律。专家的习惯是：每次调用都记录已缓存和未缓存的 token，在同一个任务上比较多次运行，然后才宣称节省了多少。"
+  },
+  "decisions": [
+    {
+      "choice": {
+        "en": "Automatic caching of everything up to the newest message (one top-level `cache_control`).",
+        "zh": "自动缓存到最新消息为止的所有内容（一个顶层 `cache_control`）。"
+      },
+      "alternatives": {
+        "en": "Explicit breakpoints on the system prompt and on the last few messages; or no caching.",
+        "zh": "在系统提示词和最后几条消息上显式放置断点；或者不缓存。"
+      },
+      "tradeoff": {
+        "en": "Zero bookkeeping and the maximum cached prefix, at the cost of requiring a byte-stable prefix and paying a 1.25× write on each new chunk.",
+        "zh": "零维护、最大的缓存前缀；代价是要求前缀逐字节稳定，并且每个新片段都要付 1.25 倍的写入费。"
+      },
+      "wrongWhen": {
+        "en": "Requests are spaced more than five minutes apart (the cache expires and every write is wasted), or the prompt is under the minimum cacheable size.",
+        "zh": "请求之间间隔超过五分钟（缓存过期，每次写入都白费），或者提示词低于最小可缓存大小。"
+      }
+    },
+    {
+      "choice": {
+        "en": "Cut tool results at 12,000 characters with a note.",
+        "zh": "在 12,000 个字符处截断工具结果并附上说明。"
+      },
+      "alternatives": {
+        "en": "Summarise large results with a second model call; return them whole; or write format-specific readers.",
+        "zh": "用第二次模型调用总结大结果；原样返回；或者为不同格式编写专门的读取器。"
+      },
+      "tradeoff": {
+        "en": "Deterministic and free, and keeps the harness ignorant of formats; costs extra calls when the model needs to page.",
+        "zh": "确定性、免费，框架无需了解格式；代价是模型需要分页时会多几次调用。"
+      },
+      "wrongWhen": {
+        "en": "The tool output is not pageable (a one-shot API response that cannot be re-requested in parts); then store it to a file and return a path instead.",
+        "zh": "工具输出无法分页（一次性的 API 响应，无法分段重新请求）；这时应把它存成文件，返回路径。"
+      }
+    },
+    {
+      "choice": {
+        "en": "Server compaction triggered at 90,000 input tokens.",
+        "zh": "在输入达到 90,000 个 token 时触发服务端压缩。"
+      },
+      "alternatives": {
+        "en": "The default 150,000 trigger; client-side summarisation; or dropping old turns (sliding window).",
+        "zh": "默认的 150,000 触发值；客户端摘要；或丢弃旧轮次（滑动窗口）。"
+      },
+      "tradeoff": {
+        "en": "Stays below Haiku 5.5's 5× price step with a margin for one more tool result; the summary is lossy and out of your control.",
+        "zh": "保持在 Haiku 5.5 的五倍价格台阶之下，并为再来一个工具结果留出余量；摘要是有损的，而且不受你控制。"
+      },
+      "wrongWhen": {
+        "en": "The model has no price step (re-derive the number from its pricing), or the task needs exact recall of early details; then write them to a notes file before they are compacted.",
+        "zh": "模型没有价格台阶（根据它的价格重新推导这个数字），或者任务需要精确回忆早期细节；这时要在它们被压缩前写入笔记文件。"
+      }
+    }
+  ],
+  "code": {
+    "file": "context.ts",
+    "lang": "ts",
+    "src": "https://github.com/TejasQ/harness-workshop/blob/4/context.ts",
+    "lines": [
+      {
+        "c": "import Anthropic from \"@anthropic-ai/sdk\";"
+      },
+      {
+        "c": ""
+      },
+      {
+        "c": "const MAX_RESULT = 12_000; // characters a tool result may put into the context",
+        "n": {
+          "en": "About 3,000 tokens (our estimate at ~4 chars/token): large enough for most source files, small enough that one lockfile cannot fill the window.",
+          "zh": "约 3,000 个 token（按每 token 约 4 个字符估算）：足以容纳大多数源文件，又小到一个 lockfile 填不满窗口。"
+        }
+      },
+      {
+        "c": "const COMPACT_AT = 90_000; // Haiku 5.5 charges 5x for the whole request past 100k prompt tokens",
+        "n": {
+          "en": "A constant derived from the price sheet, with the reason beside it. Change models, recompute it.",
+          "zh": "一个从价目表推导出的常量，理由就写在旁边。换模型时要重新计算。"
+        }
+      },
+      {
+        "c": ""
+      },
+      {
+        "c": "// Sent with every request. Stable first: tools, then the system prompt, then the conversation."
+      },
+      {
+        "c": "export const CONTEXT = {"
+      },
+      {
+        "c": "  cache_control: { type: \"ephemeral\" }, // cache everything up to the newest message",
+        "n": {
+          "en": "One field. The cache point moves with the conversation automatically, so the harness never places breakpoints.",
+          "zh": "一个字段。缓存点随对话自动移动，框架永远不用放置断点。"
+        }
+      },
+      {
+        "c": "  betas: [\"compact-2026-01-12\"],"
+      },
+      {
+        "c": "  context_management: { edits: [{ type: \"compact_20260112\", trigger: { type: \"input_tokens\", value: COMPACT_AT } }] },",
+        "n": {
+          "en": "The server replaces older turns with a summary inside the same request. No extra call, no summarising prompt to maintain.",
+          "zh": "服务端在同一个请求里用摘要替换较早的轮次。不需要额外调用，也不需要维护摘要提示词。"
+        }
+      },
+      {
+        "c": "} satisfies Partial<Anthropic.Beta.MessageCreateParamsNonStreaming>;",
+        "n": {
+          "en": "`satisfies` checks the shape against the SDK type without widening it, so a typo in a field name fails at compile time.",
+          "zh": "`satisfies` 按 SDK 类型检查结构但不放宽类型，所以字段名拼错会在编译时报错。"
+        }
+      },
+      {
+        "c": ""
+      },
+      {
+        "c": "// Compact at the source: a huge result is cut where it is made, with a note on how to get the rest."
+      },
+      {
+        "c": "export function fit(output: string) {"
+      },
+      {
+        "c": "  if (output.length <= MAX_RESULT) return output;"
+      },
+      {
+        "c": "  return `${output.slice(0, MAX_RESULT)}\\n[cut: ${output.length - MAX_RESULT} more characters. Ask for a smaller part.]`;",
+        "n": {
+          "en": "The note is the design. It tells the model what it missed and what to do, so it pages with sed or head instead of reasoning from half a file.",
+          "zh": "这句说明就是设计本身。它告诉模型漏看了什么、该怎么做，于是模型会用 sed 或 head 分页，而不是凭半个文件推理。"
+        }
+      },
+      {
+        "c": "}"
+      },
+      {
+        "c": ""
+      },
+      {
+        "c": "// Claude Haiku 5.5, US dollars per million tokens."
+      },
+      {
+        "c": "const PRICE = { input: 0.1, cacheWrite: 0.125, cacheRead: 0.01, output: 0.5 };",
+        "n": {
+          "en": "Cache write is 1.25× input, cache read 0.1×. The 12.5× gap between write and read is why caching pays from the second call.",
+          "zh": "缓存写入是输入的 1.25 倍，读取是 0.1 倍。写入与读取之间 12.5 倍的差距，就是缓存从第二次调用起就划算的原因。"
+        }
+      },
+      {
+        "c": "let spent = 0;"
+      },
+      {
+        "c": ""
+      },
+      {
+        "c": "export function cost(usage: Anthropic.Beta.BetaUsage) {"
+      },
+      {
+        "c": "  const prompt = usage.input_tokens + (usage.cache_creation_input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0);",
+        "n": {
+          "en": "The API reports three disjoint input counts. Their sum is the real prompt size, which is what the price step looks at.",
+          "zh": "API 报告三个互不重叠的输入计数。它们的和才是真正的提示词大小，价格台阶看的正是这个数。"
+        }
+      },
+      {
+        "c": "  const step = prompt > 100_000 ? 5 : 1;",
+        "n": {
+          "en": "The cliff, modelled honestly: the multiplier applies to every token of the request, not just the excess.",
+          "zh": "如实建模这个悬崖：倍数作用于请求的每一个 token，而不只是超出的部分。"
+        }
+      },
+      {
+        "c": "  const dollars ="
+      },
+      {
+        "c": "    (usage.input_tokens * PRICE.input +"
+      },
+      {
+        "c": "      (usage.cache_creation_input_tokens ?? 0) * PRICE.cacheWrite +"
+      },
+      {
+        "c": "      (usage.cache_read_input_tokens ?? 0) * PRICE.cacheRead +"
+      },
+      {
+        "c": "      usage.output_tokens * PRICE.output) * step / 1e6;"
+      },
+      {
+        "c": "  spent += dollars;"
+      },
+      {
+        "c": "  console.log(`  · ${prompt} prompt tokens (${usage.cache_read_input_tokens ?? 0} cached), $${dollars.toFixed(4)}, $${spent.toFixed(4)} so far`);",
+        "n": {
+          "en": "Showing cached tokens next to the total is what makes a silent cache miss visible.",
+          "zh": "把已缓存 token 和总数并排显示，才能让无声的缓存未命中现形。"
+        }
+      },
+      {
+        "c": "  return prompt + usage.output_tokens;",
+        "n": {
+          "en": "Returned to the step-3 budget, so the cap and the bill are computed from the same numbers.",
+          "zh": "返回给第 3 步的预算，让上限和账单来自同一组数字。"
+        }
+      },
+      {
+        "c": "}"
+      },
+      {
+        "c": ""
+      },
+      {
+        "c": "// agent.ts, inside the loop:"
+      },
+      {
+        "c": "messages.push({ role: \"assistant\", content: response.content });",
+        "n": {
+          "en": "Whole content, never just text. A compaction block travels in here; filter it out and the summary is lost.",
+          "zh": "推回完整内容，绝不只推文本。压缩块就在这里面；把它过滤掉，摘要就丢了。"
+        }
+      },
+      {
+        "c": "if (block.type === \"compaction\") log(\"\\n! compacted: older turns are now a summary\");"
+      }
+    ]
+  },
+  "apply": {
+    "en": "### Run the workshop step\n\n```bash\ngit clone https://github.com/TejasQ/harness-workshop && cd harness-workshop\npnpm install && cp .env.example .env   # add your ANTHROPIC_API_KEY\ngit checkout 3                            # start from step 3\ngit show 4:CHANGELOG.md                   # read Changed / Prompt / Try / Why\n# paste the step-4 Prompt into Claude Code, let it build context.ts\npnpm start\n#  > Read every file here and summarise the project.\ngit diff 4 -- '*.ts'                      # compare your build with the reference\n```\n\n### Acceptance checks (checks decide, claims don't)\n\n1. **Cache works:** on the second and later calls the `cached` number is greater than zero and grows every call. If it ever drops to zero mid-run, something in the prefix changed.\n2. **Prefix is stable:** add `new Date()` to `SYSTEM`, rerun, and confirm `cached` stays at zero. Remove it and confirm it recovers. You have now seen the failure on purpose.\n3. **Cut works:** the lockfile result ends with `[cut: … more characters. Ask for a smaller part.]` and the next tool call reads a range.\n4. **Compaction survives:** temporarily set `COMPACT_AT` to 5,000, run a long task, see the `! compacted` line, and confirm the following call's prompt size dropped.\n5. **Canary:** start with \"Begin every reply with Roger\" and note the call number where it stops. Rerun with compaction on and compare.\n\n### Your own domain: audit-ledger agent\n\nFor a DoD financial-audit or budget-execution assistant, the large inputs are general-ledger exports and trial balances, often tens of thousands of rows.\n\n- Give the agent a `query_ledger(sql)` tool rather than `read_file` on the CSV, and apply `fit()` with a note such as `[cut: 48,210 more rows. Add a WHERE clause or LIMIT.]`. The model will learn to filter by fund, period or USSGL account.\n- Freeze the system prompt with the account crosswalk and audit rules in it; that is the stable prefix the cache will carry across a whole reconciliation session.\n- Before compaction, have the agent write findings (variance, account, amount, evidence row IDs) to `findings.md`, because a summary may lose an exact amount; evidence must survive word for word.\n- Check: the same reconciliation run twice gives the same list of variances, and the cost log shows cached tokens above 80% of prompt tokens after the first few calls (our target, not a published figure).",
+    "zh": "### 运行工作坊这一步\n\n```bash\ngit clone https://github.com/TejasQ/harness-workshop && cd harness-workshop\npnpm install && cp .env.example .env   # 填入你的 ANTHROPIC_API_KEY\ngit checkout 3                            # 从第 3 步开始\ngit show 4:CHANGELOG.md                   # 阅读 Changed / Prompt / Try / Why\n# 把第 4 步的 Prompt 粘贴进 Claude Code，让它构建 context.ts\npnpm start\n#  > Read every file here and summarise the project.\ngit diff 4 -- '*.ts'                      # 把你的实现与参考实现对比\n```\n\n### 验收检查（检查说了算，声称不算）\n\n1. **缓存生效：** 从第二次调用开始，`cached` 数大于零，并且每次调用都在增长。如果运行中途它降到零，说明前缀里有东西变了。\n2. **前缀稳定：** 在 `SYSTEM` 里加上 `new Date()`，重新运行，确认 `cached` 一直为零。删掉它，确认缓存恢复。这样你就有意地亲眼看到了这个故障。\n3. **截断生效：** lockfile 的结果以 `[cut: … more characters. Ask for a smaller part.]` 结尾，接下来的工具调用会读取一个范围。\n4. **压缩块被保留：** 临时把 `COMPACT_AT` 设为 5,000，运行一个长任务，看到 `! compacted` 这一行，并确认下一次调用的提示词大小下降了。\n5. **金丝雀：** 以“每次回答都以 Roger 开头”开始，记下它停止这样做的调用序号。打开压缩后重跑并比较。\n\n### 你自己的领域：审计账簿智能体\n\n对于国防部财务审计或预算执行助手，大块输入是总账导出和试算平衡表，往往有几万行。\n\n- 给智能体一个 `query_ledger(sql)` 工具，而不是对 CSV 用 `read_file`，并套用 `fit()`，附上类似 `[cut: 48,210 more rows. Add a WHERE clause or LIMIT.]` 的说明。模型会学会按资金、期间或 USSGL 科目筛选。\n- 冻结系统提示词，把科目对照表和审计规则放在里面；这就是缓存在整个对账会话中都能携带的稳定前缀。\n- 在压缩之前，让智能体把发现（差异、科目、金额、证据行 ID）写入 `findings.md`，因为摘要可能丢失精确金额；证据必须逐字保留。\n- 检查：同一次对账运行两遍，得到相同的差异列表；并且在最初几次调用之后，成本日志显示已缓存 token 占提示词 token 的 80% 以上（这是本站设定的目标，不是公开数据）。"
+  },
+  "claudeCode": {
+    "href": "/loop/context-window",
+    "label": {
+      "en": "How Claude Code manages its context window",
+      "zh": "Claude Code 如何管理它的上下文窗口"
+    }
+  },
+  "check": [
+    {
+      "q": {
+        "en": "A run with caching on used 30% more total tokens than the same run with caching off, yet cost less. Explain how, using the price ratios.",
+        "zh": "开启缓存的一次运行比关闭缓存时多用了 30% 的 token，却花得更少。请用价格比例解释原因。"
+      },
+      "a": {
+        "en": "Cost depends on which kind of token, not the count. Cached reads cost 0.1× input, so a prefix resent many times is mostly billed at a tenth. Even with extra tokens (the model batched reads differently), the bulk of the triangle n·S + k·n(n−1)/2 moved from $0.10 to $0.01 per million, which outweighs the extra 30% and the 1.25× writes on new chunks.",
+        "zh": "成本取决于 token 的种类，而不是数量。缓存读取只要输入价格的 0.1 倍，所以被重复发送多次的前缀大部分按十分之一计费。即使多出一些 token（模型分批读取的方式不同），三角形 n·S + k·n(n−1)/2 的主体部分从每百万 $0.10 变成了 $0.01，这远超多出的 30% 和新片段 1.25 倍的写入费。"
+      }
+    },
+    {
+      "q": {
+        "en": "Why does the harness trigger compaction at 90,000 rather than at exactly 100,000 or the default 150,000?",
+        "zh": "为什么框架在 90,000 时触发压缩，而不是恰好 100,000 或默认的 150,000？"
+      },
+      "a": {
+        "en": "150,000 is past Haiku 5.5's 5× step, so every call between 100k and 150k would cost five times as much. 100,000 exactly leaves no margin: the trigger is checked on the input, and a single tool result (up to ~3,000 tokens after fit(), plus the model's own output) can push the next request over the line before compaction runs. 90,000 leaves room for that.",
+        "zh": "150,000 已经越过了 Haiku 5.5 的五倍台阶，100k 到 150k 之间的每次调用都要贵五倍。恰好 100,000 则没有余量：触发值是按输入检查的，一个工具结果（经过 fit() 后最多约 3,000 个 token，再加上模型自己的输出）就可能在压缩发生前把下一个请求推过界线。90,000 为此留出了空间。"
+      }
+    },
+    {
+      "q": {
+        "en": "Your cached-token count is zero on every call. List three causes and how you would find which one it is.",
+        "zh": "你的已缓存 token 数在每次调用中都是零。列出三种可能的原因，以及你如何判断是哪一种。"
+      },
+      "a": {
+        "en": "(1) The prefix changes every call: a timestamp, random ID or reordered tools; diff the rendered system and tools between two calls. (2) Calls are more than five minutes apart, so the TTL expired; check the timestamps. (3) The prompt is below the minimum cacheable size; check the prompt token count. Also confirm cache_control is actually being sent.",
+        "zh": "（1）前缀每次都在变：时间戳、随机 ID 或工具顺序变化；对比两次调用中渲染出的系统提示词和工具。（2）调用之间间隔超过五分钟，TTL 过期；查看时间戳。（3）提示词低于最小可缓存大小；查看提示词 token 数。另外要确认 cache_control 确实被发送了。"
+      }
+    },
+    {
+      "q": {
+        "en": "Why is a silent truncation of a tool result more dangerous than no truncation at all?",
+        "zh": "为什么悄悄截断工具结果比完全不截断更危险？"
+      },
+      "a": {
+        "en": "Without truncation the cost is visible (big bill, compaction). With silent truncation the model believes it has the whole input and reasons confidently from part of it, producing wrong answers with no signal. The note converts a hidden loss into an explicit instruction the model can act on.",
+        "zh": "不截断时代价是看得见的（账单变大、触发压缩）。悄悄截断时，模型以为自己拿到了完整输入，并基于其中一部分自信地推理，给出错误答案却没有任何信号。那句说明把隐藏的损失变成了一条模型可以据此行动的明确指令。"
+      }
+    },
+    {
+      "q": {
+        "en": "Caching, fit() and compaction are all on. What growth term in the cost formula is still there, and what would remove it?",
+        "zh": "缓存、fit() 和压缩都开着。成本公式中哪个增长项仍然存在？什么能消除它？"
+      },
+      "a": {
+        "en": "The triangle k·n²/2: every call still rereads all earlier steps, just at a tenth of the price, and compaction only caps the window. Removing it means shortening the conversation itself: split the job into phases that each start with an empty history and hand back a short note (step 5). m phases cut the resent history by about a factor of m.",
+        "zh": "三角形 k·n²/2：每次调用仍然要重读之前的所有步骤，只是价格变成十分之一，而压缩只是给窗口设了上限。要消除它，就得缩短对话本身：把任务拆成多个阶段，每个阶段从空历史开始，交回一段简短笔记（第 5 步）。m 个阶段大约能把重发的历史减少到 1/m。"
+      }
+    }
+  ],
+  "sources": [
+    {
+      "t": "Tejas Kumar, Build a Coding Agent Harness From an Empty Loop, AI Engineer Code Summit (published 2026-12-03)",
+      "u": "https://www.youtube.com/watch?v=hUCn9ZnXujQ",
+      "k": "talk"
+    },
+    {
+      "t": "TejasQ/harness-workshop, branch 4: context.ts and CHANGELOG (MIT, 2026)",
+      "u": "https://github.com/TejasQ/harness-workshop/tree/4",
+      "k": "repo"
+    },
+    {
+      "t": "Talk page and write-up, ai.engineer (2026)",
+      "u": "https://ai.engineer/talks/hUCn9ZnXujQ-build-coding-agent-harness-from-empty-loop",
+      "k": "post"
+    },
+    {
+      "t": "Tejas Kumar, How to Build a Coding Agent Harness From an Empty Loop (2026-11-04)",
+      "u": "https://tej.as/blog/how-to-build-a-coding-agent-harness",
+      "k": "blog"
+    },
+    {
+      "t": "Claude API pricing (checked 2026-12-12)",
+      "u": "https://platform.claude.com/docs/en/about-claude/pricing",
+      "k": "docs"
+    },
+    {
+      "t": "Prompt caching, Claude API docs",
+      "u": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching",
+      "k": "docs"
+    },
+    {
+      "t": "Anthropic, Effective context engineering for AI agents",
+      "u": "https://www.anthropic.com/research/effective-context-engineering-for-ai-agents",
+      "k": "post"
+    }
+  ],
+  "related": [
+    "h3-guardrails",
+    "h5-phases",
+    "h6-any-model"
+  ]
+}

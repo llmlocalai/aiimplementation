@@ -1,0 +1,436 @@
+{
+  "id": "h5-phases",
+  "track": "harness",
+  "order": 6,
+  "title": {
+    "en": "Step 5 · Phases: fresh context beats a longer loop",
+    "zh": "第 5 步 · 分阶段：新鲜的上下文胜过更长的循环"
+  },
+  "hook": {
+    "en": "Per-step success multiplies, so a long loop fails even when every step is good. Splitting the work alone changes nothing; splitting it into phases that each start empty, report a short note, and get checked and retried is what turns 30% into roughly 85%.",
+    "zh": "每一步的成功率是相乘的，所以即使每一步都不错，长循环也会失败。单纯拆分任务什么也改变不了；把它拆成多个阶段，每个阶段从空白开始、交回一段简短笔记、经过检查并可以重试，才能把 30% 变成约 85%。"
+  },
+  "minutes": 22,
+  "lastChecked": "2026-12-12",
+  "credit": {
+    "en": "Step 5 of Tejas Kumar's workshop \"Build a Coding Agent Harness From an Empty Loop\" (AI Engineer Code Summit 2026). Code from TejasQ/harness-workshop, MIT. Derivations and worked numbers written for this site.",
+    "zh": "本课对应 Tejas Kumar 的工作坊《从一个空循环构建编程智能体框架》（AI Engineer Code Summit 2026）第 5 步。代码来自 TejasQ/harness-workshop（MIT 许可）。推导和数字演算由本站撰写。"
+  },
+  "stage": 5,
+  "breaks": "compound",
+  "widgets": [
+    "failure-math"
+  ],
+  "narration": [
+    {
+      "focus": "loop",
+      "en": "Suppose every step of the agent is right 99% of the time. That sounds excellent. Now chain 120 of them. The job finishes only if every one is right.",
+      "zh": "假设智能体的每一步都有 99% 的正确率。听起来非常好。现在把 120 步串起来。只有每一步都对，任务才能完成。"
+    },
+    {
+      "focus": "loop",
+      "en": "Multiply: 0.99 to the power 120 is about 0.30. Seven times in ten, the long loop fails, and no single step was bad.",
+      "zh": "相乘：0.99 的 120 次方约等于 0.30。十次里有七次，长循环会失败，而没有任何一步是糟糕的。"
+    },
+    {
+      "focus": "loop",
+      "en": "Here is the trap. Cut the same job into ten phases of twelve steps and multiply again. You get the same 0.30. Splitting by itself does nothing.",
+      "zh": "陷阱在这里。把同一个任务切成十个、每个十二步的阶段，再乘一遍。你得到的还是 0.30。单纯拆分本身毫无作用。"
+    },
+    {
+      "focus": "lead",
+      "en": "What changes the number is a checkpoint. After each phase, the lead reads the note and can run that phase again. A phase that fails 11% of the time, retried once, fails about 1.3% of the time.",
+      "zh": "真正改变数字的是检查点。每个阶段结束后，主导者阅读笔记，并且可以重跑这个阶段。一个失败率 11% 的阶段，重试一次后，失败率约为 1.3%。"
+    },
+    {
+      "focus": "phases",
+      "en": "Ten such phases in a row finish about 88% of the time by our calculation; the workshop's forecast says about 85%. Same model, same steps. Only the structure changed.",
+      "zh": "十个这样的阶段连在一起，按本站计算约有 88% 的完成率；工作坊的预测是约 85%。同样的模型，同样的步数，只是结构变了。"
+    },
+    {
+      "focus": "phases",
+      "en": "Each phase is a whole agent that starts with an empty history and nothing but its brief. That is also the cheapest context there is: short histories mean the n-squared cost shrinks by about the number of phases.",
+      "zh": "每个阶段都是一个完整的智能体，从空历史开始，手里只有任务简报。这也是最便宜的上下文：历史短了，n 平方级的成本大约按阶段数缩小。"
+    },
+    {
+      "focus": "lead",
+      "en": "Look at the tool the lead gets: run_phase, with one argument, the brief. The brief must hold everything. The phase cannot see anything the lead knows unless it is written down.",
+      "zh": "看看主导者得到的工具：run_phase，只有一个参数，就是任务简报。简报必须包含一切。除非写下来，否则阶段看不到主导者知道的任何东西。"
+    },
+    {
+      "focus": "phases",
+      "en": "The phase returns a note of at most five lines: what it did, what it found, what is left. The lead's context grows by five lines per phase, not by hundreds of tool results.",
+      "zh": "阶段交回一段不超过五行的笔记：做了什么、发现了什么、还剩什么。主导者的上下文每个阶段只增长五行，而不是几百个工具结果。"
+    },
+    {
+      "focus": "phases",
+      "en": "Remember the lesson's sentence: compaction fixes the cost, only phases fix the success rate.",
+      "zh": "记住这一课的一句话：压缩解决成本，只有分阶段才能解决成功率。"
+    }
+  ],
+  "see": {
+    "en": "Give step 4 a two-part job: \"Find any bug in hello.ts, then count the lines in package.json.\" It works, but every tool result from part one is still in the history while it does part two, and on a long job you can watch the prompt size climb toward compaction.\n\nNow run step 5 with the same request and add \"Use phases.\" The output changes shape. The lead writes a plan, then calls `run_phase` with a brief. Everything the phase does is printed indented behind `  │ `, so you can see it is a separate agent: its own tool calls, its own cost lines, starting from a tiny prompt. It ends with a short note. The lead reads the note, then starts the second phase with a new brief. In the talk's run, the first phase counted 19 lines in package.json, and the second, given a brief with a mistyped file name, found the real lockfile and reported 826 lines; both shell commands still stopped for the person's approval. The lead's own context never saw a single raw tool result from either phase, only the two notes.",
+    "zh": "给第 4 步一个两部分的任务：“找出 hello.ts 里的 bug，然后数一数 package.json 有多少行。”它能完成，但在做第二部分时，第一部分的每个工具结果都还留在历史里；在长任务上，你能看着提示词大小一路爬向压缩点。\n\n现在用同样的请求运行第 5 步，并加上“Use phases.”。输出的形态变了。主导者先写出计划，然后带着任务简报调用 `run_phase`。阶段所做的一切都打印在 `  │ ` 后面并缩进，所以你能看出它是一个独立的智能体：有自己的工具调用、自己的成本行，从一个很小的提示词开始。它以一段简短的笔记结束。主导者读完笔记，再用新的简报启动第二个阶段。在演讲的运行中，第一个阶段数出 package.json 有 19 行；第二个阶段拿到的简报里文件名拼错了，它找到了真正的 lockfile，报告了 826 行；两条 shell 命令都依然停下来等人批准。主导者自己的上下文从未见过任何一个阶段的原始工具结果，只有那两段笔记。"
+  },
+  "inside": {
+    "en": "### 1. Success multiplies\n\nLet each step succeed independently with probability `p`. A job of `n` steps succeeds only if all do:\n\n```\nP(n) = pⁿ        ln P = n · ln p ≈ −n(1 − p)   (for p near 1)\n```\n\nSo `P ≈ e^(−n(1−p))`. The failure rate per step and the length are interchangeable: what matters is their product. Worked numbers (our calculation):\n\n| p per step | 12 steps | 50 steps | 120 steps |\n|---|---|---|---|\n| 0.99 | 0.886 | 0.605 | 0.299 |\n| 0.995 | 0.942 | 0.778 | 0.548 |\n| 0.999 | 0.988 | 0.951 | 0.887 |\n\nThe half-life, the length at which success falls to 50%, is `n½ = ln 2 / (1 − p)`: about 69 steps at 99%. Every agent has one, whether or not you measure it. To get from 0.30 to 0.89 at 120 steps by improving the model alone you would need ten times fewer errors per step (0.99 → 0.999).\n\n### 2. Splitting alone does nothing\n\nCut the job into `m` phases of `n/m` steps. Each phase succeeds with `q = p^(n/m)` and the job needs all of them:\n\n```\nq^m = (p^(n/m))^m = pⁿ\n```\n\nTen phases of 12 at 99%: `0.886¹⁰ = 0.299`. Identical. This is the most common misreading of the idea. Structure without checks is just bookkeeping.\n\n### 3. What actually helps: detect and retry\n\nThe gain comes from a checkpoint between phases. The lead reads the note and, if the phase failed, runs it again with a better brief. With `r` retries per phase:\n\n```\nq_r = 1 − (1 − q)^(r+1)        P = q_r^m\n```\n\nWith `q = 0.886`, one retry: `q₁ = 1 − 0.114² = 0.987`, so `P = 0.987¹⁰ = 0.878` (our calculation). The workshop's repo and the speaker's blog give about 85% for this setup as a forecast; our reading is that the gap is the lead's own steps, since three extra lead calls at 99% give `0.878 · 0.99³ ≈ 0.852`. A second retry adds much less: per phase `1 − 0.114³ = 0.9985`, total `≈ 0.985`, a gain of 0.11 against the first retry's 0.58. In practice the gain is smaller still, because what remains is dominated by failures the lead never detected or that share a cause with the first attempt, and the formula assumes neither.\n\nThe derivation rests on two assumptions, and both are where real systems fail:\n\n| Assumption | Holds when | Breaks when |\n|---|---|---|\n| Failures are **detectable** | the note says what was done and the lead can check it (a test, a count, a file) | the phase claims success and the lead believes it |\n| Retries are **independent** | the retry gets a fresh context and a corrected brief | the brief itself was wrong, so the retry fails the same way |\n\nA retry multiplies failure probabilities only if the second attempt is not doomed by the same cause. That is why the lead is told to check each note before the next phase, and why a better retry rewrites the brief.\n\n### 4. Why a fresh context also raises p\n\nThe arithmetic above holds `p` fixed. In practice `p` falls as the context fills: early instructions lose influence and irrelevant tool output distracts. A phase starts with an empty history, so its steps run at the model's best `p`. Phases help twice: through checkpoints and through keeping each step in a short, clean context.\n\n### 5. Why phases are the cheapest context\n\nFrom the previous lesson, one loop resends a triangle: input ≈ `k·n²/2`. Split into `m` phases of `n/m` steps, each phase pays its own small triangle:\n\n```\nm · k·(n/m)²/2 = k·n²/(2m)\n```\n\nSo `m` phases cut the resent history by about a factor of `m`, plus the cost of briefs and notes. For 40 steps of 2,000 tokens, one loop resends `2,000·820 = 1.64M` tokens of history; ten phases of 4 steps resend `10 · 2,000·10 = 0.2M` (our calculation, ≈ 8× less). The speaker's forecast for one 104-step browsing job on Haiku 5.5 (his blog, built from 742 measured task lengths) puts it in dollars: one long loop $1.58, one loop compacted at 90k $0.17, phases with one retry each $0.13. His summary line: \"Compaction fixes the cost. Only phases fix the success rate.\"\n\n### 6. What the code actually does\n\n`runAgent(history, agent)` becomes a function of an `Agent = { system, tools, log }` and returns its last text. `lead()` builds the lead agent: the normal tools plus `run_phase(brief)`. `run_phase` calls the same `runAgent` with a **brand-new history** containing only the brief, a system prompt that asks for a note of at most five lines, the **normal tools without run_phase** (so a phase cannot spawn phases), and a logger that indents. The note is returned as the tool result. The lead's history therefore grows by one brief and one note per phase.\n\nOne subtlety: `runAgent` calls `budget()` on entry, so each phase gets its own cap of 25 calls and 300,000 tokens. Total spend can reach about `(m + 1)` caps. The cap now limits each agent, not the job.",
+    "zh": "### 1. 成功率是相乘的\n\n设每一步以概率 `p` 独立成功。一个 `n` 步的任务只有在所有步骤都成功时才成功：\n\n```\nP(n) = pⁿ        ln P = n · ln p ≈ −n(1 − p)   （p 接近 1 时）\n```\n\n所以 `P ≈ e^(−n(1−p))`。每步的失败率和长度可以互换：重要的是它们的乘积。演算数字（本站计算）：\n\n| 每步 p | 12 步 | 50 步 | 120 步 |\n|---|---|---|---|\n| 0.99 | 0.886 | 0.605 | 0.299 |\n| 0.995 | 0.942 | 0.778 | 0.548 |\n| 0.999 | 0.988 | 0.951 | 0.887 |\n\n半衰期，即成功率降到 50% 时的长度，是 `n½ = ln 2 / (1 − p)`：在 99% 时约为 69 步。每个智能体都有一个半衰期，不管你有没有测过。如果只靠改进模型，要在 120 步时从 0.30 提到 0.89，你需要把每步的错误减少到十分之一（0.99 → 0.999）。\n\n### 2. 单纯拆分毫无作用\n\n把任务切成 `m` 个阶段，每个 `n/m` 步。每个阶段的成功率为 `q = p^(n/m)`，任务需要所有阶段都成功：\n\n```\nq^m = (p^(n/m))^m = pⁿ\n```\n\n十个 12 步的阶段、每步 99%：`0.886¹⁰ = 0.299`。完全一样。这是对这个思路最常见的误读。没有检查的结构只是记账而已。\n\n### 3. 真正有用的是：检测并重试\n\n收益来自阶段之间的检查点。主导者阅读笔记，如果阶段失败了，就用更好的简报重跑。每个阶段重试 `r` 次：\n\n```\nq_r = 1 − (1 − q)^(r+1)        P = q_r^m\n```\n\n当 `q = 0.886`、重试一次：`q₁ = 1 − 0.114² = 0.987`，所以 `P = 0.987¹⁰ = 0.878`（本站计算）。工作坊的仓库和讲者的博客对这种设置给出的预测是约 85%；本站的理解是，差距来自主导者自己的步骤：主导者多调用三次、每次 99%，得到 `0.878 · 0.99³ ≈ 0.852`。第二次重试的帮助小得多：每阶段 `1 − 0.114³ = 0.9985`，总计 `≈ 0.985`，提升 0.11，而第一次重试提升了 0.58。实际中提升还会更小，因为剩下的失败主要是主导者从未检测到的，或者与第一次尝试原因相同的，而公式对这两种情况都没有考虑。\n\n这个推导依赖两个假设，而真实系统恰恰在这两处失败：\n\n| 假设 | 何时成立 | 何时不成立 |\n|---|---|---|\n| 失败**可以被检测** | 笔记写明做了什么，主导者能核实（测试、计数、文件） | 阶段声称成功，主导者就信了 |\n| 重试**相互独立** | 重试拿到新的上下文和修正过的简报 | 简报本身就是错的，所以重试以同样的方式失败 |\n\n只有当第二次尝试不会因同一个原因注定失败时，重试才能把失败概率相乘。这就是为什么主导者被要求在下一阶段之前检查每段笔记，也是为什么更好的重试会重写简报。\n\n### 4. 为什么新鲜的上下文还能提高 p\n\n上面的算术假设 `p` 固定不变。实际上，随着上下文填满，`p` 会下降：早期指令失去影响力，无关的工具输出造成干扰。一个阶段从空历史开始，所以它的每一步都在模型的最佳 `p` 下运行。分阶段从两方面起作用：通过检查点，也通过让每一步都处在一个短而干净的上下文里。\n\n### 5. 为什么分阶段是最便宜的上下文\n\n由上一课可知，一个循环会重发一个三角形：输入 ≈ `k·n²/2`。切成 `m` 个、每个 `n/m` 步的阶段，每个阶段只付自己的小三角形：\n\n```\nm · k·(n/m)²/2 = k·n²/(2m)\n```\n\n所以 `m` 个阶段大约把重发的历史减少到 1/m，外加简报和笔记的成本。对于 40 步、每步 2,000 个 token，一个循环重发 `2,000·820 = 1.64M` 个 token 的历史；十个 4 步的阶段重发 `10 · 2,000·10 = 0.2M`（本站计算，约少 8 倍）。讲者对 Haiku 5.5 上一个 104 步浏览任务的预测（见他的博客，基于 742 个实测任务长度）给出了美元数：一个长循环 $1.58，在 90k 压缩的单循环 $0.17，每阶段重试一次的分阶段 $0.13。他的总结是：“Compaction fixes the cost. Only phases fix the success rate.”（压缩解决成本，只有分阶段才能解决成功率。）\n\n### 6. 代码实际做了什么\n\n`runAgent(history, agent)` 变成一个以 `Agent = { system, tools, log }` 为参数的函数，并返回它最后的文本。`lead()` 构建主导者智能体：常规工具加上 `run_phase(brief)`。`run_phase` 用一个**全新的历史**调用同一个 `runAgent`，历史里只有简报；系统提示词要求一段不超过五行的笔记；工具是**不含 run_phase 的常规工具**（所以阶段不能再派生阶段）；日志器会缩进。笔记作为工具结果返回。因此主导者的历史每个阶段只增加一份简报和一段笔记。\n\n一个细节：`runAgent` 一进入就调用 `budget()`，所以每个阶段都有自己的上限：25 次调用和 300,000 个 token。总花费可能达到约 `(m + 1)` 个上限。上限现在限制的是每个智能体，而不是整个任务。"
+  },
+  "why": {
+    "en": "**Reuse the loop instead of writing a second one.** A phase is the same `runAgent` with different inputs. Everything built in steps 1 to 4 (the tool protocol, the gate, the budget, caching, `fit()`, compaction) applies to phases for free, and there is one loop to debug. That is why step 5 first turns `runAgent` into a function of an `Agent` value: the only things that vary between a lead and a phase are its system prompt, its tools and how it prints.\n\n**A phase is a tool.** The lead does not need a new control-flow concept. It already knows how to call tools and read results, so delegation is just another tool whose result is a note. The model decides when to split, using the same judgment it uses to pick any tool, guided by one sentence in its system prompt.\n\n**An empty history, on purpose.** Passing the lead's history to the phase would carry over every irrelevant tool result and erase both benefits (clean context and small triangle). The cost is that the brief must carry everything, which is why the `brief` field's own description says: the goal, what to look at, what done looks like. The field description is a prompt (step 2's lesson), so it shapes every brief the lead writes.\n\n**Five lines.** The note is the only thing that crosses back. A hard limit keeps the lead's context growing by a small constant per phase and forces the phase to separate findings from narration. Five lines is enough for what was done, what was found, what is left.\n\n**No recursion.** Phases get the normal tools, not `run_phase`. A phase that could spawn phases could build an unbounded tree of agents, each with its own budget, so the simplest safe choice is depth one.\n\n**Indentation as observability.** Printing phase output behind `  │ ` costs nothing and makes the structure visible in a terminal. When something goes wrong you can see which agent did it.",
+    "zh": "**复用循环，而不是再写一个。** 阶段就是同一个 `runAgent`，只是输入不同。第 1 到第 4 步构建的一切（工具协议、闸门、预算、缓存、`fit()`、压缩）都自动适用于阶段，而且只有一个循环需要调试。这就是为什么第 5 步先把 `runAgent` 变成一个以 `Agent` 值为参数的函数：主导者和阶段之间唯一不同的，是系统提示词、工具和打印方式。\n\n**阶段就是一个工具。** 主导者不需要新的控制流概念。它已经知道如何调用工具、阅读结果，所以委派只是又一个工具，结果是一段笔记。由模型决定何时拆分，用的正是它挑选任何工具时的判断力，再由系统提示词里的一句话加以引导。\n\n**有意为之的空历史。** 把主导者的历史传给阶段，会把每个无关的工具结果都带过去，抵消两大好处（干净的上下文和小三角形）。代价是简报必须承载一切，这就是为什么 `brief` 字段自己的描述写着：目标、要看什么、什么算完成。字段描述就是提示词（第 2 步的经验），所以它塑造了主导者写出的每一份简报。\n\n**五行。** 笔记是唯一回传的东西。一个硬性上限让主导者的上下文每个阶段只增长一个小常数，并迫使阶段把发现和叙述分开。五行足以写下做了什么、发现了什么、还剩什么。\n\n**不允许递归。** 阶段拿到的是常规工具，没有 `run_phase`。一个能派生阶段的阶段，可能构建出一棵无限的智能体树，每个都有自己的预算，所以最简单的安全选择是只有一层深度。\n\n**用缩进做可观测性。** 把阶段输出打印在 `  │ ` 后面不花任何成本，却让结构在终端里一目了然。出了问题时，你能看出是哪个智能体干的。"
+  },
+  "rule": {
+    "en": "Success multiplies across steps, so keep each chain short: split long work into phases that start from an empty context with a complete brief, return a short checkable note, and get checked and retried by a lead before the next phase begins.",
+    "zh": "成功率跨步骤相乘，所以要让每条链都短：把长任务拆成多个阶段，每个阶段从空上下文开始、带着完整的简报，交回一段简短且可核实的笔记，并在下一阶段开始前由主导者检查和重试。"
+  },
+  "trap": {
+    "en": "**Phases without checks.** If the lead just forwards each note to the next phase, the arithmetic says success is unchanged: `q^m = pⁿ`. You have added cost and latency for nothing. The benefit is entirely in detecting a failed phase and running it again.\n\n**Trusting the note.** A phase that ran out of budget or misunderstood the brief can still write a confident five-line note. The lead must check claims against something observable: a test that passes, a file that exists, a count it can verify. Otherwise failures become undetected, the one kind retries cannot fix.\n\n**The thin brief.** The lead knows the user's intent, the file layout, what was found earlier; the phase knows only what is in the brief. \"Fix the bug\" without the file name, the symptom and the acceptance test produces a phase that rediscovers everything or guesses. The talk's second phase recovered from a mistyped file name; you should not count on that.\n\n**Parallel writers.** Phases here run one at a time. If you make them concurrent, two phases editing the same file will overwrite each other, and neither note will mention it.\n\n**Budget multiplies too.** Each phase has its own 25-call cap. Ten phases with retries can spend about twenty caps. Put a job-level cap in the lead if spend matters.",
+    "zh": "**没有检查的分阶段。** 如果主导者只是把每段笔记转给下一阶段，算术告诉我们成功率不变：`q^m = pⁿ`。你白白增加了成本和延迟。全部收益都在于检测到失败的阶段并重跑它。\n\n**轻信笔记。** 一个耗尽预算或误解了简报的阶段，照样能写出一段自信的五行笔记。主导者必须用可观测的东西核实声称：一个通过的测试、一个存在的文件、一个它能验证的计数。否则失败就会变成未被检测的失败，而这恰恰是重试无法修复的那一种。\n\n**单薄的简报。** 主导者知道用户的意图、文件布局、之前的发现；阶段只知道简报里写的东西。只写“修复这个 bug”，没有文件名、症状和验收测试，阶段就只能重新发现一切或者瞎猜。演讲中的第二个阶段从拼错的文件名中恢复过来了；你不应该指望这种运气。\n\n**并行写入者。** 这里的阶段是一个接一个运行的。如果你让它们并发，两个阶段编辑同一个文件会互相覆盖，而两段笔记都不会提到这件事。\n\n**预算也会相乘。** 每个阶段都有自己 25 次调用的上限。十个阶段加上重试，可能花掉大约二十个上限。如果花费重要，就在主导者里设一个任务级上限。"
+  },
+  "analogy": {
+    "en": "A relay race with a referee at every handover. One runner going the whole marathon has to stay perfect for hours, and one stumble ends the race. Split into legs, each runner starts fresh. But the relay only wins because a referee checks every baton pass, and a dropped baton means that leg is run again. Without the referee, ten legs with the same chance of stumbling finish exactly as often as one marathon.",
+    "zh": "一场每次交接棒都有裁判的接力赛。一个人跑完整场马拉松，必须连续几个小时完美无缺，一次绊倒就结束比赛。分成几棒后，每位跑者都是体力充沛地出发。但接力之所以能赢，是因为裁判检查每一次交接，掉棒就意味着这一棒重跑。没有裁判的话，十棒、每棒绊倒的概率不变，完成的频率和一场马拉松完全一样。"
+  },
+  "analogyBreaks": {
+    "en": "A relay runner knows the course; a phase knows only the brief it was handed, so the quality of the handover note matters far more than in a race. And a runner who drops the baton knows it, while a phase that failed can report success, so the referee has to inspect the baton, not ask the runner.",
+    "zh": "接力跑者熟悉赛道；阶段只知道交给它的那份简报，所以交接笔记的质量远比赛跑中重要。另外，掉了棒的跑者自己知道，而一个失败的阶段可能报告成功，所以裁判必须亲自检查接力棒，而不是问跑者。"
+  },
+  "experts": {
+    "en": "**Orchestrator and workers.** Anthropic's guide to building effective agents names this pattern orchestrator-workers: a central model breaks a task down, delegates pieces, and combines the results, useful when the subtasks cannot be known in advance. Their engineering write-up on a multi-agent research system adds the economics: agents use several times the tokens of a chat, and multi-agent systems far more, so the pattern pays off when the task is valuable and parallelisable, not for everything. The lead-and-phase design is the sequential, cheapest form of the same idea.\n\n**Sub-agents as context compression.** Anthropic's context-engineering guidance describes sub-agents that explore with a clean window and return a condensed summary, so the coordinating agent keeps a small, high-signal context. That is the five-line note. The design move to internalise: a sub-agent is less about parallelism than about keeping detail out of the place where decisions are made.\n\n**Structure beats a bigger model, within limits.** The speaker's framing is that phases beat a bigger model for long jobs, and the arithmetic supports it: going from 99% to 99.9% per step is a tenfold cut in error rate, which is a hard model improvement, while a checkpoint and one retry gets most of the same result at 120 steps. The general habit of experienced builders is to fix reliability in the system before paying for it in the model.\n\n**Long-running harnesses need durable state.** Anthropic's writing on harnesses for long-running agents describes splitting work across many sessions, with progress written to files and git so that each new session can start from a clean context and still know where things stand. That is phases taken across time: the note becomes a progress file. If a job outlives one process, the notes must live on disk, not only in the lead's memory.\n\n**Verification is the multiplier.** The retry formula only works if failures are detected. Anthropic's Claude Code team writes about verification as the thing that lets agents run longer: tests, type checks and explicit acceptance criteria. Our reading: the most valuable sentence in a brief is \"done means: …\" followed by something a program can check.",
+    "zh": "**编排者与工作者。** Anthropic 关于构建高效智能体的指南把这种模式称为编排者-工作者（orchestrator-workers）：一个中心模型分解任务、委派各部分、再汇总结果，适用于子任务无法预先确定的情况。他们关于多智能体研究系统的工程文章补充了经济账：智能体消耗的 token 是普通对话的数倍，多智能体系统更多，所以这种模式只在任务有价值且可并行时才划算，而不是处处适用。主导者加阶段的设计，是同一思路中顺序执行、最便宜的形式。\n\n**子智能体就是上下文压缩。** Anthropic 关于上下文工程的指导描述了这样的子智能体：在干净的窗口里探索，返回一份浓缩的摘要，让协调的智能体保持一个小而高信号的上下文。这就是那段五行笔记。需要内化的设计要点：子智能体的意义与其说是并行，不如说是把细节挡在做决策的地方之外。\n\n**结构胜过更大的模型，但有限度。** 讲者的说法是，对长任务而言，分阶段胜过更大的模型，算术也支持这一点：每步从 99% 提到 99.9% 意味着错误率降到十分之一，这是很难的模型改进；而一个检查点加一次重试，在 120 步时就能拿到大部分同样的效果。有经验的构建者的普遍习惯是：先在系统里解决可靠性，再考虑为模型付费。\n\n**长时运行的框架需要持久化状态。** Anthropic 关于长时运行智能体框架的文章描述了把工作分散到许多会话中，进度写入文件和 git，让每个新会话都能从干净的上下文开始，同时知道事情进展到哪里。这是跨越时间的分阶段：笔记变成了进度文件。如果一个任务的寿命超过一个进程，笔记就必须存放在磁盘上，而不只在主导者的记忆里。\n\n**验证就是那个乘数。** 重试公式只有在失败能被检测时才成立。Anthropic 的 Claude Code 团队写过，验证是让智能体能运行得更久的关键：测试、类型检查和明确的验收标准。本站的理解：简报里最有价值的一句话是“完成的意思是：……”，后面跟着一个程序能检查的东西。"
+  },
+  "decisions": [
+    {
+      "choice": {
+        "en": "A phase is the same runAgent with a brand-new history holding only the brief.",
+        "zh": "阶段就是同一个 runAgent，带着只含简报的全新历史。"
+      },
+      "alternatives": {
+        "en": "Give the phase a copy of the lead's history; or a separate, specialised loop for workers.",
+        "zh": "给阶段一份主导者历史的副本；或者为工作者单独写一个专门的循环。"
+      },
+      "tradeoff": {
+        "en": "Clean context and a small cost triangle, one loop to maintain; the brief has to carry everything the phase needs.",
+        "zh": "干净的上下文、小的成本三角形、只需维护一个循环；代价是简报必须承载阶段需要的一切。"
+      },
+      "wrongWhen": {
+        "en": "The phase genuinely needs most of what the lead has seen (tightly coupled steps); then splitting only adds handover loss.",
+        "zh": "阶段确实需要主导者见过的大部分内容（步骤紧密耦合）；这时拆分只会增加交接损失。"
+      }
+    },
+    {
+      "choice": {
+        "en": "Return a note of at most five lines.",
+        "zh": "交回一段不超过五行的笔记。"
+      },
+      "alternatives": {
+        "en": "Return the phase's full transcript; or a structured JSON result.",
+        "zh": "交回阶段的完整记录；或者一个结构化的 JSON 结果。"
+      },
+      "tradeoff": {
+        "en": "The lead's context grows by a constant per phase; details that did not fit are lost unless the phase wrote them to a file.",
+        "zh": "主导者的上下文每个阶段只增长一个常数；放不下的细节会丢失，除非阶段把它们写进文件。"
+      },
+      "wrongWhen": {
+        "en": "The next phase needs exact data (a list of 200 IDs); have the phase write the data to a file and put the path in the note.",
+        "zh": "下一阶段需要精确数据（200 个 ID 的列表）；让阶段把数据写入文件，在笔记里给出路径。"
+      }
+    },
+    {
+      "choice": {
+        "en": "Phases get the normal tools but not run_phase (depth one).",
+        "zh": "阶段拿到常规工具，但没有 run_phase（深度为一）。"
+      },
+      "alternatives": {
+        "en": "Allow recursive delegation; or give phases a restricted tool set.",
+        "zh": "允许递归委派；或者给阶段一组受限的工具。"
+      },
+      "tradeoff": {
+        "en": "No unbounded trees of agents and budgets; the lead must do all the planning.",
+        "zh": "不会出现无限的智能体树和预算树；代价是所有规划都必须由主导者完成。"
+      },
+      "wrongWhen": {
+        "en": "A phase is itself a large job with natural sub-parts; then add a depth limit and a job-level budget rather than open recursion.",
+        "zh": "某个阶段本身就是一个有自然子部分的大任务；这时应加一个深度限制和任务级预算，而不是开放递归。"
+      }
+    }
+  ],
+  "code": {
+    "file": "phases.ts",
+    "lang": "ts",
+    "src": "https://github.com/TejasQ/harness-workshop/blob/5/phases.ts",
+    "lines": [
+      {
+        "c": "// agent.ts: the loop becomes a function of an Agent value"
+      },
+      {
+        "c": "export type Agent = { system: string; tools: Tool[]; log: (line: string) => void };",
+        "n": {
+          "en": "The only three things that differ between a lead and a phase. Everything else (gate, budget, cache, fit, compaction) is shared.",
+          "zh": "主导者和阶段之间唯一不同的三样东西。其他一切（闸门、预算、缓存、fit、压缩）都是共享的。"
+        }
+      },
+      {
+        "c": "export async function runAgent(history: History, agent: Agent): Promise<string> {"
+      },
+      {
+        "c": "  const used = budget();",
+        "n": {
+          "en": "A fresh budget per call of runAgent, so every phase gets its own 25-call cap. The job total is roughly (phases + 1) caps.",
+          "zh": "每次调用 runAgent 都有新的预算，所以每个阶段都有自己 25 次调用的上限。整个任务的总量约为（阶段数 + 1）个上限。"
+        }
+      },
+      {
+        "c": "  let last = \"\";"
+      },
+      {
+        "c": "  while (true) {"
+      },
+      {
+        "c": "    if (used.spent()) return `${last}\\n[stopped at the cap: ${used}]`;",
+        "n": {
+          "en": "A phase that hits its cap still returns, and says so in its result, so the lead can see it did not finish.",
+          "zh": "触及上限的阶段依然会返回，并在结果里说明，让主导者知道它没有完成。"
+        }
+      },
+      {
+        "c": "    // ... same model call, cost, push whole content as in step 4 ..."
+      },
+      {
+        "c": "    if (response.stop_reason !== \"tool_use\") return last;",
+        "n": {
+          "en": "The last text is the phase's note. Returning it is what makes an agent usable as a tool.",
+          "zh": "最后的文本就是阶段的笔记。正是返回它，才让一个智能体可以被当作工具使用。"
+        }
+      },
+      {
+        "c": "    history.push({ role: \"user\", content: await runTools(response.content, agent) });"
+      },
+      {
+        "c": "  }"
+      },
+      {
+        "c": "}"
+      },
+      {
+        "c": ""
+      },
+      {
+        "c": "// phases.ts"
+      },
+      {
+        "c": "import { runAgent, type Agent } from \"./agent.ts\";"
+      },
+      {
+        "c": "import { tool, type Tool } from \"./tools.ts\";"
+      },
+      {
+        "c": ""
+      },
+      {
+        "c": "const LEAD = \"For a job with several parts, plan the parts, then hand each one to run_phase with everything it needs to know. Check each note before the next phase.\";",
+        "n": {
+          "en": "\"Check each note\" is the checkpoint that makes retries possible. Without it, the success arithmetic is unchanged.",
+          "zh": "“检查每段笔记”就是让重试成为可能的检查点。没有它，成功率的算术不会改变。"
+        }
+      },
+      {
+        "c": "const PHASE = \"You are doing one phase of a bigger job. Do it, then end with a note of at most five lines: what you did, what you found, what is left.\";",
+        "n": {
+          "en": "Three fixed slots force the phase to report findings and unfinished work, which is what the lead needs to decide on a retry.",
+          "zh": "三个固定栏目迫使阶段报告发现和未完成的工作，这正是主导者决定是否重试所需要的。"
+        }
+      },
+      {
+        "c": ""
+      },
+      {
+        "c": "const indent = (log: Agent[\"log\"]) => (line: string) =>"
+      },
+      {
+        "c": "  log(line.split(\"\\n\").map((part) => `  │ ${part}`).join(\"\\n\"));",
+        "n": {
+          "en": "Free observability: you can see which agent did what.",
+          "zh": "零成本的可观测性：你能看出哪个智能体做了什么。"
+        }
+      },
+      {
+        "c": ""
+      },
+      {
+        "c": "export function lead(system: string, tools: Tool[], log: Agent[\"log\"]): Agent {"
+      },
+      {
+        "c": "  const phase: Agent = { system: `${system} ${PHASE}`, tools, log: indent(log) };",
+        "n": {
+          "en": "`tools` here is the normal list, without run_phase. Phases cannot spawn phases: depth one, bounded spend.",
+          "zh": "这里的 `tools` 是常规列表，不含 run_phase。阶段不能派生阶段：深度为一，花费有界。"
+        }
+      },
+      {
+        "c": "  const runPhase = tool("
+      },
+      {
+        "c": "    \"run_phase\","
+      },
+      {
+        "c": "    \"Hand one part of the job to a fresh agent with an empty context. It returns a short note.\",",
+        "n": {
+          "en": "The description is a prompt. It tells the lead the phase starts empty, which is why the lead writes complete briefs.",
+          "zh": "描述就是提示词。它告诉主导者阶段从空白开始，这就是主导者会写出完整简报的原因。"
+        }
+      },
+      {
+        "c": "    { brief: \"Everything the phase needs: the goal, what to look at, what done looks like\" },",
+        "n": {
+          "en": "The field description shapes every brief. \"What done looks like\" is what makes the phase's result checkable.",
+          "zh": "字段描述塑造了每一份简报。“什么算完成”正是让阶段结果可核实的关键。"
+        }
+      },
+      {
+        "c": "    async ({ brief }) => {"
+      },
+      {
+        "c": "      const note = await runAgent([{ role: \"user\", content: brief }], phase);",
+        "n": {
+          "en": "A brand-new history with only the brief. This one line is both the clean context and the small cost triangle.",
+          "zh": "一个只含简报的全新历史。这一行同时带来了干净的上下文和小的成本三角形。"
+        }
+      },
+      {
+        "c": "      return note || \"The phase ended without a note.\";",
+        "n": {
+          "en": "Never return an empty result: an explicit failure message lets the lead notice and retry.",
+          "zh": "绝不返回空结果：明确的失败信息让主导者能察觉并重试。"
+        }
+      },
+      {
+        "c": "    },"
+      },
+      {
+        "c": "  );"
+      },
+      {
+        "c": "  return { system: `${system} ${LEAD}`, tools: [...tools, runPhase], log };",
+        "n": {
+          "en": "A new array, not a push onto the shared list, so the phase's tool list stays without run_phase.",
+          "zh": "创建一个新数组，而不是往共享列表里 push，所以阶段的工具列表依然不含 run_phase。"
+        }
+      },
+      {
+        "c": "}"
+      }
+    ]
+  },
+  "apply": {
+    "en": "### Run the workshop step\n\n```bash\ngit clone https://github.com/TejasQ/harness-workshop && cd harness-workshop\npnpm install && cp .env.example .env   # add your ANTHROPIC_API_KEY\ngit checkout 4                            # start from step 4\ngit show 5:CHANGELOG.md                   # read Changed / Prompt / Try / Why\n# paste the step-5 Prompt into Claude Code, let it build phases.ts\npnpm start\n#  > Two parts: find any bug in hello.ts, then count the lines in package.json. Use phases.\ngit diff 5 -- '*.ts'\n```\n\n### Acceptance checks (checks decide, claims don't)\n\n1. **Isolation:** the first cost line of each phase shows a small prompt (system, tools and the brief only), not the lead's history.\n2. **Notes are short:** every note is five lines or fewer; the lead's prompt grows by about one brief plus one note per phase.\n3. **No recursion:** ask for \"phases inside phases\" and confirm no indented line contains a second `run_phase` call.\n4. **Retry happens:** give a brief that is impossible as written (a file that does not exist) and confirm the lead notices the note and runs a corrected phase rather than moving on.\n5. **Measure p:** run the same 10-step task 20 times with and without phases, count successes by a program check (not the model's claim), and compare with `pⁿ`. That is your harness's own half-life.\n\n### Your own domain: month-end reconciliation\n\nA budget-execution reconciliation is a natural chain of phases: (1) pull obligations for the period, (2) pull disbursements, (3) match by document number, (4) explain each unmatched item, (5) draft the summary.\n\n- Write each brief with the inputs as file paths and a programmatic done-condition, for example \"done means: `matches.csv` exists and every row in `unmatched.csv` has a non-empty `reason`\".\n- Have each phase write its data to files and put only counts and paths in its five-line note; the lead checks the counts against the files before starting the next phase.\n- On a failed check, the lead reruns the phase with the brief rewritten to name the failure; cap retries at one per phase and stop the job for a person after that.\n- Check: total matched + unmatched equals the number of obligation lines, every time.",
+    "zh": "### 运行工作坊这一步\n\n```bash\ngit clone https://github.com/TejasQ/harness-workshop && cd harness-workshop\npnpm install && cp .env.example .env   # 填入你的 ANTHROPIC_API_KEY\ngit checkout 4                            # 从第 4 步开始\ngit show 5:CHANGELOG.md                   # 阅读 Changed / Prompt / Try / Why\n# 把第 5 步的 Prompt 粘贴进 Claude Code，让它构建 phases.ts\npnpm start\n#  > Two parts: find any bug in hello.ts, then count the lines in package.json. Use phases.\ngit diff 5 -- '*.ts'\n```\n\n### 验收检查（检查说了算，声称不算）\n\n1. **隔离：** 每个阶段的第一条成本行显示的是一个小提示词（只有系统提示词、工具和简报），而不是主导者的历史。\n2. **笔记简短：** 每段笔记不超过五行；主导者的提示词每个阶段只增长约一份简报加一段笔记。\n3. **没有递归：** 要求“阶段里再分阶段”，确认没有任何缩进行包含第二次 `run_phase` 调用。\n4. **会重试：** 给一份按原文无法完成的简报（一个不存在的文件），确认主导者注意到这段笔记，并运行一个修正后的阶段，而不是继续往下走。\n5. **测量 p：** 同一个 10 步任务，分别在有阶段和无阶段的情况下各运行 20 次，用程序检查（而不是模型的声称）统计成功次数，并与 `pⁿ` 比较。这就是你的框架自己的半衰期。\n\n### 你自己的领域：月末对账\n\n预算执行对账天然就是一串阶段：（1）拉取本期的债务（obligations），（2）拉取支付（disbursements），（3）按单据号匹配，（4）解释每一条未匹配项，（5）起草摘要。\n\n- 每份简报都以文件路径给出输入，并附一个可编程检查的完成条件，例如“完成的意思是：`matches.csv` 存在，且 `unmatched.csv` 的每一行都有非空的 `reason`”。\n- 让每个阶段把数据写入文件，在五行笔记里只写计数和路径；主导者在启动下一阶段前，先用文件核对这些计数。\n- 检查失败时，主导者重写简报、写明失败原因，再重跑这个阶段；每个阶段最多重试一次，之后就停下任务交给人处理。\n- 检查：每一次，匹配数加未匹配数都等于债务行数。"
+  },
+  "claudeCode": {
+    "href": "/loop/subagents",
+    "label": {
+      "en": "How Claude Code uses subagents",
+      "zh": "Claude Code 如何使用子智能体"
+    }
+  },
+  "check": [
+    {
+      "q": {
+        "en": "A colleague splits a 120-step agent job into ten phases of 12 steps, passing each phase's output straight to the next, and reports no improvement. Why is that exactly what the math predicts?",
+        "zh": "一位同事把一个 120 步的智能体任务拆成十个 12 步的阶段，把每个阶段的输出直接传给下一个，结果报告没有任何改进。为什么这恰恰是数学所预测的？"
+      },
+      "a": {
+        "en": "Without detection and retry, the job still needs every phase to succeed: (p^12)^10 = p^120 ≈ 0.30 at 99%. Splitting only changes bookkeeping. The gain comes from checking each phase's result and rerunning failed phases, which turns phase failure 1−q into (1−q)², plus a smaller benefit from fresh context raising p.",
+        "zh": "没有检测和重试，任务依然需要每个阶段都成功：(p^12)^10 = p^120，在 99% 时约为 0.30。拆分只改变了记账方式。收益来自检查每个阶段的结果并重跑失败的阶段，这会把阶段失败率 1−q 变成 (1−q)²；另外，新鲜的上下文提高 p 还能带来一个较小的好处。"
+      }
+    },
+    {
+      "q": {
+        "en": "Derive the success rate of ten 12-step phases at 99% per step with one retry each, and explain why the workshop's figure is a little lower.",
+        "zh": "推导每步 99%、十个 12 步阶段、每个阶段重试一次时的成功率，并解释为什么工作坊的数字略低。"
+      },
+      "a": {
+        "en": "q = 0.99^12 = 0.886, so a phase fails 0.114 of the time; with one retry it fails 0.114² = 0.013, succeeding 0.987. Ten phases: 0.987^10 ≈ 0.878. The forecast of about 85% is lower; a plausible reason is the lead's own steps (planning, checking), which also have to succeed: 0.878 × 0.99³ ≈ 0.852.",
+        "zh": "q = 0.99^12 = 0.886，所以一个阶段的失败率是 0.114；重试一次后失败率为 0.114² = 0.013，成功率 0.987。十个阶段：0.987^10 ≈ 0.878。约 85% 的预测更低；一个合理的原因是主导者自己的步骤（规划、检查）也必须成功：0.878 × 0.99³ ≈ 0.852。"
+      }
+    },
+    {
+      "q": {
+        "en": "Why does a second retry per phase add much less than the first?",
+        "zh": "为什么每个阶段的第二次重试带来的提升远小于第一次？"
+      },
+      "a": {
+        "en": "The first retry takes phase failure from 11.4% to 1.3%; the second to 0.15%, so overall success moves from about 0.878 to 0.985 (+0.11, against +0.58 for the first). In practice most of what is left is failures that were never detected or that share a cause with the first attempt, which retries cannot fix. Better checks and better briefs then matter more than more attempts.",
+        "zh": "第一次重试把阶段失败率从 11.4% 降到 1.3%；第二次降到 0.15%，整体成功率从约 0.878 升到 0.985（提升 0.11，而第一次是 0.58）。实际中剩下的大多是从未被检测到的失败，或者与第一次尝试原因相同的失败，重试修复不了它们。这时更好的检查和更好的简报比更多的尝试更重要。"
+      }
+    },
+    {
+      "q": {
+        "en": "Show why m phases cut the resent history by about a factor of m.",
+        "zh": "说明为什么 m 个阶段大约能把重发的历史减少到 1/m。"
+      },
+      "a": {
+        "en": "One loop of n steps with k tokens per step resends about k·n²/2. Each of m phases has n/m steps and resends k·(n/m)²/2; there are m of them, so the total is k·n²/(2m). Briefs and five-line notes add a small linear cost on top.",
+        "zh": "一个 n 步、每步 k 个 token 的循环，重发约 k·n²/2。m 个阶段中的每一个有 n/m 步，重发 k·(n/m)²/2；共有 m 个，所以总量是 k·n²/(2m)。简报和五行笔记在此之上只增加一个很小的线性成本。"
+      }
+    },
+    {
+      "q": {
+        "en": "A phase returns a confident note, but the file it says it created does not exist. Which assumption of the retry math failed, and what should the lead do differently?",
+        "zh": "一个阶段交回了一段自信的笔记，但它声称创建的文件并不存在。重试数学的哪个假设失效了？主导者应该怎样改变做法？"
+      },
+      "a": {
+        "en": "Detectability: the formula assumes the lead can tell a failed phase from a good one. If it trusts the note, this failure is undetected and never retried. The lead should verify claims against the world (check the file exists, run the test) and write briefs whose done-condition a program can check.",
+        "zh": "可检测性：公式假设主导者能区分失败的阶段和成功的阶段。如果它轻信笔记，这次失败就不会被检测到，也永远不会被重试。主导者应该用真实世界核实声称（检查文件是否存在、运行测试），并写出完成条件可由程序检查的简报。"
+      }
+    }
+  ],
+  "sources": [
+    {
+      "t": "Tejas Kumar, Build a Coding Agent Harness From an Empty Loop, AI Engineer Code Summit (published 2026-12-03)",
+      "u": "https://www.youtube.com/watch?v=hUCn9ZnXujQ",
+      "k": "talk"
+    },
+    {
+      "t": "TejasQ/harness-workshop, branch 5: phases.ts and CHANGELOG (MIT, 2026)",
+      "u": "https://github.com/TejasQ/harness-workshop/tree/5",
+      "k": "repo"
+    },
+    {
+      "t": "Talk page and write-up, ai.engineer (2026)",
+      "u": "https://ai.engineer/talks/hUCn9ZnXujQ-build-coding-agent-harness-from-empty-loop",
+      "k": "post"
+    },
+    {
+      "t": "Tejas Kumar, How to Build a Coding Agent Harness From an Empty Loop (2026-11-04)",
+      "u": "https://tej.as/blog/how-to-build-a-coding-agent-harness",
+      "k": "blog"
+    },
+    {
+      "t": "Anthropic, Building effective agents",
+      "u": "https://www.anthropic.com/engineering/building-effective-agents",
+      "k": "post"
+    },
+    {
+      "t": "Anthropic, How we built our multi-agent research system",
+      "u": "https://www.anthropic.com/engineering/multi-agent-research-system",
+      "k": "post"
+    },
+    {
+      "t": "Anthropic, Effective harnesses for long-running agents",
+      "u": "https://www.anthropic.com/research/effective-harnesses-for-long-running-agents",
+      "k": "post"
+    },
+    {
+      "t": "Anthropic, Effective context engineering for AI agents",
+      "u": "https://www.anthropic.com/research/effective-context-engineering-for-ai-agents",
+      "k": "post"
+    }
+  ],
+  "related": [
+    "h4-context",
+    "h6-any-model",
+    "h3-guardrails"
+  ]
+}

@@ -1,0 +1,384 @@
+{
+  "id": "h2-tool-registry",
+  "track": "harness",
+  "order": 3,
+  "title": {
+    "en": "A tool registry: the tool list is the domain",
+    "zh": "工具注册表：工具清单就是领域"
+  },
+  "hook": {
+    "en": "Five tools (read, list, write, edit, bash) turn a chat loop into a coding agent. The model never sees your code, only the names, descriptions and schemas you hand it, so every tool definition is a prompt you pay for on every call.",
+    "zh": "五个工具（读、列、写、改、bash）把一个聊天循环变成编码智能体。模型看不到你的代码，只看到你交给它的名称、描述和 schema，所以每个工具定义都是一段提示词，而且每次调用都要为它付费。"
+  },
+  "minutes": 18,
+  "lastChecked": "2026-12-12",
+  "credit": {
+    "en": "Step 2 of Tejas Kumar's workshop \"Build a Coding Agent Harness From an Empty Loop\" (AI Engineer Code Summit 2026). Code from TejasQ/harness-workshop, MIT. Explanations written for this site.",
+    "zh": "Tejas Kumar 工作坊《从一个空循环构建编码智能体 harness》（AI Engineer Code Summit 2026）第 2 步。代码来自 TejasQ/harness-workshop，MIT 许可。讲解为本站原创。"
+  },
+  "stage": 2,
+  "breaks": "crash",
+  "narration": [
+    {
+      "focus": "loop",
+      "en": "Last lesson the loop could call exactly one tool, read_file. Today we give it four more, and something interesting happens: we change almost nothing in the loop itself.",
+      "zh": "上一课循环只能调用一个工具 read_file。今天我们再给它四个，然后会发生一件有意思的事：循环本身几乎一行都不用改。"
+    },
+    {
+      "focus": "registry",
+      "en": "A tool is two things glued together: a definition the model reads, and a function the harness runs. The registry is just a list of those pairs, plus a lookup by name.",
+      "zh": "一个工具由两部分粘在一起：模型阅读的定义，以及 harness 执行的函数。注册表就是这些配对组成的列表，再加一个按名字查找的方法。"
+    },
+    {
+      "focus": "model",
+      "en": "Look at it from the model's side. It cannot open coding.ts. All it ever sees is a name, a sentence of description and a JSON schema. Those strings are the whole interface, so write them like prompts.",
+      "zh": "从模型的角度看。它打不开 coding.ts，它能看到的只有一个名字、一句描述和一个 JSON schema。这些字符串就是全部接口，所以要像写提示词一样写它们。"
+    },
+    {
+      "focus": "tools",
+      "en": "Every definition rides along on every single call, at the front of the prompt. Five short tools cost a few hundred tokens each time. Fifty verbose ones cost thousands, before the model has read your question.",
+      "zh": "每个定义在每一次调用时都会随请求一起发送，放在提示词最前面。五个简短的工具每次花掉几百 token；五十个啰嗦的工具在模型读到你的问题之前就要花掉几千。"
+    },
+    {
+      "focus": "tools",
+      "en": "Now edit_file. It replaces one exact snippet, and refuses unless the old text appears exactly once. That one rule removes a whole class of silent mistakes: editing the wrong occurrence, or editing nothing.",
+      "zh": "再看 edit_file。它替换一段精确的文本，而且只有当旧文本恰好出现一次时才执行。这一条规则消除了一整类无声的错误：改错了位置，或者什么都没改。"
+    },
+    {
+      "focus": "tools",
+      "en": "And bash. One tool that can do anything a shell can: run tests, install packages, delete the folder. It is the most useful tool you will give an agent, and the most dangerous. Hold that thought for the next lesson.",
+      "zh": "还有 bash。一个工具就能做 shell 能做的任何事：跑测试、装依赖、删掉整个文件夹。它是你能给智能体的最有用的工具，也是最危险的。把这个念头留到下一课。"
+    },
+    {
+      "focus": "registry",
+      "en": "What happens when the model asks for a tool that doesn't exist, or a tool throws? If that error kills the process, the agent is dead. If it goes back as a tool_result with is_error, the model reads it and tries something else.",
+      "zh": "如果模型请求一个不存在的工具，或者某个工具抛出异常，会怎样？如果错误让进程崩溃，智能体就死了。如果它作为带 is_error 的 tool_result 返回，模型会读到它，然后换一种做法。"
+    },
+    {
+      "focus": "registry",
+      "en": "So the rule of this lesson: the tool list is the domain. Swap these five for browser tools and the same loop becomes a browsing agent. We will do exactly that in lesson 7.",
+      "zh": "所以这一课的规则是：工具清单就是领域。把这五个换成浏览器工具，同一个循环就成了浏览智能体。第 7 课我们就会这样做。"
+    }
+  ],
+  "see": {
+    "en": "You type **\"Add hello.ts that prints today's date, then run it.\"** and the agent does three things you never spelled out. It calls `list_files` to see where it is, calls `write_file` with a small TypeScript file, then calls `bash` with something like `npx tsx hello.ts` and reports the date it printed. Each call shows up in the terminal as a `↳` line with its name and input.\n\nThen try to break it. Ask it to change one word in a file where that word appears twice: `edit_file` refuses with *\"old must appear exactly once in the file\"*, and on the next step the model sends a longer, unique snippet. Ask it to use a tool that isn't in the list: it gets *\"No tool called …\"* back as an error result and picks a real tool instead. Nothing crashes. The loop from lesson 1 did not change; only the list it hands the model did.",
+    "zh": "你输入 **“添加一个打印今天日期的 hello.ts，然后运行它。”**，智能体会做三件你没有明说的事。它先调用 `list_files` 看看自己在哪，再用 `write_file` 写一个小小的 TypeScript 文件，然后调用 `bash`，执行类似 `npx tsx hello.ts` 的命令，并报告打印出来的日期。每一次调用都会在终端里显示为一行 `↳`，带着工具名和输入。\n\n然后试着弄坏它。让它修改一个在文件里出现两次的词：`edit_file` 会拒绝，返回 *“old must appear exactly once in the file”*，下一步模型就会发送一段更长、唯一的片段。让它用一个不在清单里的工具：它会收到一条错误结果 *“No tool called …”*，然后改用一个真实存在的工具。什么都没有崩溃。第 1 课的循环一行没改，变的只是它交给模型的那份清单。"
+  },
+  "inside": {
+    "en": "**1. A tool is a pair: definition + run.** In the workshop, `type Tool = { definition: Anthropic.Tool; run: (input) => Promise<string> }`. The definition is data for the model; `run` is code for the harness. The model only ever produces a `tool_use` block naming a tool and giving JSON input. The harness looks the name up, runs the function, and sends back a `tool_result`. The model never touches the disk. It asks; your code decides.\n\n**2. Definitions are prompt tokens, sent every call.** The request renders in a fixed order: `tools` → `system` → `messages`. So your tool list is the very first thing in every prompt. A rough budget (our calculation, at ~4 characters per token):\n\n| Tool list | Description + schema size | Tokens per call | Over a 25-step task |\n|---|---|---|---|\n| 5 terse tools (this workshop) | ~120 chars each | ~150 | ~3,750 |\n| 20 tools, a paragraph each | ~800 chars each | ~4,000 | ~100,000 |\n\nTwo consequences. First, cost: those tokens are billed on every step unless they are cached. Second, attention: every description competes with the task for the model's focus. Because tools come first, they are also the most stable part of the prompt, which is exactly what prompt caching rewards (lesson 4). Change a description mid-session and you invalidate everything cached after it.\n\n**3. The schema is a contract the model fills in.** The workshop's `tool()` helper makes every field a required string with a few-word description. Required fields mean the model can't silently omit `path`. Short, concrete field descriptions (\"Like src/index.ts\") steer the format better than long prose. On current Claude models you can add `strict: true` so inputs are guaranteed to match the schema.\n\n**4. Why edit_file insists on exactly once.** `text.split(old).length !== 2` is a cheap uniqueness test: splitting on a string that occurs once gives two pieces. Three cases:\n\n| Occurrences of `old` | Naive replace does | This tool does |\n|---|---|---|\n| 0 | Nothing, reports success | Error: model re-reads the file |\n| 1 | The right edit | The right edit |\n| 2+ | Edits the first, maybe the wrong one | Error: model sends a longer snippet |\n\nIt also makes retries safer. If the model resends the same edit after it already applied, `old` no longer exists, so it fails loudly instead of corrupting the file. Claude Code's own Edit tool follows the same rule.\n\n**5. bash is the universal tool.** `execSync(command)` gives the model everything a shell has. That collapses dozens of special tools (run tests, git status, install) into one, which keeps the tool list short. The cost is that \"clean up\" can mean `rm -rf .`. There is no gate yet; lesson 3 adds one.\n\n**6. Errors are results.** `runTool` throws `No tool called X` for unknown names; tools throw on bad input. In `runTools`, every throw is caught and returned as `{ type: \"tool_result\", is_error: true, content: String(error) }`. Every `tool_use` must get exactly one `tool_result`, all in one user message, or the API rejects the next request. An error the model can read is information; a crash is the end of the task.",
+    "zh": "**1. 工具是一对：定义 + 执行。** 在工作坊里，`type Tool = { definition: Anthropic.Tool; run: (input) => Promise<string> }`。定义是给模型看的数据；`run` 是给 harness 执行的代码。模型只会生成一个 `tool_use` 块，说明工具名并给出 JSON 输入。harness 按名字查找、执行函数，再把 `tool_result` 发回去。模型从不碰磁盘。它只提出请求，由你的代码决定。\n\n**2. 定义就是提示词 token，每次调用都要发送。** 请求按固定顺序渲染：`tools` → `system` → `messages`。所以工具清单是每个提示词的第一部分。粗略估算（本站计算，按每 token 约 4 个字符）：\n\n| 工具清单 | 描述 + schema 大小 | 每次调用的 token | 25 步任务合计 |\n|---|---|---|---|\n| 5 个简洁工具（本工作坊） | 每个约 120 字符 | 约 150 | 约 3,750 |\n| 20 个工具，每个一段话 | 每个约 800 字符 | 约 4,000 | 约 100,000 |\n\n两个后果。第一是成本：除非被缓存，这些 token 每一步都要计费。第二是注意力：每段描述都在和任务争夺模型的关注。因为工具排在最前面，它们也是提示词里最稳定的部分，这正是提示词缓存所奖励的（第 4 课）。在会话中途改一个描述，后面缓存的所有内容都会失效。\n\n**3. schema 是模型填写的合同。** 工作坊的 `tool()` 辅助函数把每个字段都设为必填字符串，并配上几个词的描述。必填意味着模型不能悄悄漏掉 `path`。简短具体的字段描述（“Like src/index.ts”）比长篇说明更能引导格式。在当前的 Claude 模型上，你可以加上 `strict: true`，保证输入完全符合 schema。\n\n**4. 为什么 edit_file 坚持“恰好一次”。** `text.split(old).length !== 2` 是一个廉价的唯一性检查：用只出现一次的字符串去切分，会得到两段。三种情况：\n\n| `old` 出现次数 | 天真的替换会 | 这个工具会 |\n|---|---|---|\n| 0 | 什么都不做，却报告成功 | 报错：模型重新读文件 |\n| 1 | 正确修改 | 正确修改 |\n| 2 次以上 | 改第一处，可能改错 | 报错：模型发送更长的片段 |\n\n它还让重试更安全。如果模型在修改已生效后又重发同一个修改，`old` 已不存在，于是它会明确失败，而不是把文件改坏。Claude Code 自己的 Edit 工具也遵循同样的规则。\n\n**5. bash 是万能工具。** `execSync(command)` 把 shell 的一切能力交给模型。它把几十个专用工具（跑测试、git status、安装依赖）合并成一个，让工具清单保持简短。代价是“清理一下”可能意味着 `rm -rf .`。现在还没有闸门；第 3 课会加上。\n\n**6. 错误也是结果。** 对于未知名字，`runTool` 抛出 `No tool called X`；工具遇到错误输入也会抛出。在 `runTools` 里，每个异常都被捕获，并以 `{ type: \"tool_result\", is_error: true, content: String(error) }` 返回。每个 `tool_use` 都必须恰好对应一个 `tool_result`，而且全部放在同一条用户消息里，否则 API 会拒绝下一次请求。模型能读到的错误是信息；崩溃则是任务的终点。"
+  },
+  "why": {
+    "en": "Why a registry instead of a big `switch` in the loop? Because it separates two things that change at different speeds. The loop (call, run tools, append, repeat) is the same for every agent you will ever build. The tools are the domain, and they change every time you point the agent at a new problem. Keeping them apart means lesson 7 can swap coding tools for browser tools by changing one import.\n\nWhy so few tools? Anthropic's post on writing tools for agents found that agents do better with a small set of consolidated, well-named tools than with one tool per API endpoint. Each extra tool is another option to weigh on every step, another description competing for attention, and more tokens per call. A shell tool covers the long tail, so the dedicated tools are reserved for operations where a structured interface prevents mistakes: reading and editing files.\n\nWhy return errors instead of crashing? The loop is a conversation. A model that sees *\"old must appear exactly once\"* can fix its own mistake in the next step, which is cheaper and more robust than any validation you could write up front. Crashing throws away the history and makes a recoverable mistake fatal.\n\nWhy plain strings as tool output? The model reads text. Returning a short, human-readable result (\"edited src/a.ts\") instead of a raw object keeps the context small and makes the next decision easy.",
+    "zh": "为什么用注册表，而不是在循环里写一个大 `switch`？因为它把两件变化速度不同的事分开了。循环（调用、执行工具、追加、重复）对你今后构建的每一个智能体都一样。工具就是领域，每次把智能体指向新问题时都会变。把两者分开，第 7 课只需改一行 import，就能把编码工具换成浏览器工具。\n\n为什么工具这么少？Anthropic 关于为智能体编写工具的文章发现，一小组合并过、命名良好的工具，比每个 API 端点对应一个工具效果更好。每多一个工具，每一步就多一个要权衡的选项、多一段争夺注意力的描述、每次调用多一些 token。shell 工具覆盖长尾需求，所以专用工具只留给那些结构化接口能防止错误的操作：读文件和改文件。\n\n为什么返回错误而不是崩溃？循环是一场对话。看到 *“old must appear exactly once”* 的模型，下一步就能自己纠正错误，这比你事先写的任何校验都更便宜、更稳健。崩溃会丢掉历史，把一个可恢复的错误变成致命错误。\n\n为什么工具输出是纯字符串？模型读的是文字。返回一句简短、人能读懂的结果（“edited src/a.ts”），而不是原始对象，可以让上下文保持精简，也让下一步决策更容易。"
+  },
+  "rule": {
+    "en": "The tool list is the domain, and every tool definition is a prompt you pay for on every call. Keep it small, name things plainly, and return every error to the model as a result.",
+    "zh": "工具清单就是领域，每个工具定义都是一段每次调用都要付费的提示词。保持精简，命名直白，并把每个错误都作为结果交还给模型。"
+  },
+  "trap": {
+    "en": "The trap is wrapping your whole API as tools: `get_user`, `list_users`, `get_user_orders`, `get_order_items`, one per endpoint. It feels thorough. In practice the model spends steps chaining four low-level calls to answer one question, each result fills the context with fields it doesn't need, and the long tool list costs tokens and attention on every step.\n\nThe second trap is a tool that fails silently: an edit that replaces nothing but returns \"ok\", or a search that returns an empty string instead of \"no matches for X in src/\". The model trusts the result and builds on a false premise.\n\nInstead, design tools around the task, not the endpoint: one `find_customer_orders(customer, since)` that returns a short summary. Make every failure loud and actionable, telling the model what to do next (\"Ask for a smaller part\", \"old must appear exactly once\").",
+    "zh": "陷阱是把整个 API 都包装成工具：`get_user`、`list_users`、`get_user_orders`、`get_order_items`，一个端点一个。看起来很周全。实际上，模型要花好几步串起四个底层调用才能回答一个问题，每个结果都往上下文里塞进它不需要的字段，而长长的工具清单每一步都在消耗 token 和注意力。\n\n第二个陷阱是静默失败的工具：一次什么都没替换的编辑却返回“ok”，或者一次搜索返回空字符串，而不是“在 src/ 中没有找到 X”。模型相信这个结果，并在错误的前提上继续搭建。\n\n正确做法是围绕任务而不是端点来设计工具：一个 `find_customer_orders(customer, since)`，返回一段简短摘要。让每次失败都响亮而可操作，告诉模型下一步该做什么（“请求更小的一部分”“old 必须恰好出现一次”）。"
+  },
+  "analogy": {
+    "en": "A tool registry is the menu at a restaurant with a closed kitchen. The diner (the model) never sees the stove; it can only order what is printed, and it orders based on how each dish is described. A short, clear menu gets good orders. A forty-page menu with vague names gets slow, wrong orders. And when the kitchen is out of something, a good waiter says so and suggests an alternative instead of walking out.",
+    "zh": "工具注册表就像一家封闭式厨房餐厅的菜单。食客（模型）看不到灶台，只能点菜单上印着的东西，而且是根据每道菜的描述来点。简短清楚的菜单换来好的点单；四十页、菜名含糊的菜单换来又慢又错的点单。厨房缺货时，好服务员会如实告知并推荐替代品，而不是转身走人。"
+  },
+  "analogyBreaks": {
+    "en": "A diner orders once. The model orders in a loop, reads each result, and orders again, so a misleading \"dish\" (a silent failure) doesn't just disappoint once; it steers every later decision. And on this menu, every page is read aloud and billed at every course.",
+    "zh": "食客只点一次菜。模型却在循环里点单，读每个结果，再点下一道，所以一道误导性的“菜”（静默失败）不只是让人失望一次，它会左右之后的每一个决定。而且这份菜单的每一页，每上一道菜都要被完整朗读并计费。"
+  },
+  "experts": {
+    "en": "**Tools are prompts.** The workshop's own line for this step is that the descriptions are prompts: the model only knows what those strings say. Anthropic's engineers make the same point from the other direction. In their post on writing tools for agents (2025-09-11), they iterated on tool descriptions the way you iterate on a prompt: run realistic evaluation tasks, read the transcripts where the agent misused a tool, and rewrite the description or the tool. They report that small refinements to tool descriptions were part of what took Claude Sonnet 3.5 to a state-of-the-art SWE-bench Verified score.\n\n**Design for an agent, not for a programmer.** A programmer calls an API with full knowledge of its docs; an agent rediscovers your tools on every call from a sentence of description, under a context budget. Anthropic's heuristics follow from that:\n- *Fewer, consolidated tools.* Prefer `schedule_event` that finds availability and books, over `list_users` + `list_events` + `create_event`.\n- *Namespacing.* Prefix related tools (`asana_search`, `jira_search`) so the model can tell overlapping tools apart.\n- *Meaningful names over IDs.* Return \"Ada Lovelace (customer)\" rather than a UUID the model must look up.\n- *Concise vs detailed modes.* Let the model ask for less; their example response dropped from 206 tokens to 72 in concise mode.\n- *Actionable errors.* An error should say what to do instead.\n\n**Respect the response budget.** Claude Code caps a tool response at 25,000 tokens by default. The heuristic behind it: one tool result should never be able to crowd out the conversation. The workshop applies the same idea in lesson 4 by cutting results at 12,000 characters.\n\n**The shell is the escape hatch, not the interface.** Experienced harness builders give the agent bash because it covers everything they didn't anticipate, then add dedicated tools only where structure prevents a real class of error (file edits) or where they need a gate (lesson 3). Claude Code itself works this way: dedicated Read, Edit and Grep tools, plus Bash for the rest.",
+    "zh": "**工具就是提示词。** 工作坊这一步自己的说法是：描述就是提示词，模型只知道那些字符串说了什么。Anthropic 的工程师从另一个方向说了同样的话。在关于为智能体编写工具的文章（2025-09-11）里，他们像迭代提示词一样迭代工具描述：运行真实的评测任务，阅读智能体误用工具的记录，然后重写描述或工具本身。他们报告说，对工具描述的小幅改进，是 Claude Sonnet 3.5 在 SWE-bench Verified 上达到当时最佳成绩的原因之一。\n\n**为智能体设计，而不是为程序员设计。** 程序员调用 API 时对文档了如指掌；智能体却要在上下文预算下，每次调用都从一句描述里重新认识你的工具。Anthropic 的经验法则由此而来：\n- *更少、合并过的工具。* 宁可要一个能查空闲时间并直接预订的 `schedule_event`，也不要 `list_users` + `list_events` + `create_event`。\n- *命名空间。* 给相关工具加前缀（`asana_search`、`jira_search`），让模型能区分功能重叠的工具。\n- *有意义的名字胜过 ID。* 返回“Ada Lovelace（客户）”，而不是一个模型还得再去查的 UUID。\n- *简洁与详细两种模式。* 让模型可以要更少的内容；他们的例子里，简洁模式把回复从 206 token 降到 72。\n- *可操作的错误。* 错误信息应该说明该怎么做。\n\n**尊重返回预算。** Claude Code 默认把一次工具返回限制在 25,000 token。背后的经验是：任何一个工具结果都不应该挤掉整段对话。工作坊在第 4 课用同样的思路，把结果截断在 12,000 字符。\n\n**shell 是逃生出口，不是主接口。** 有经验的 harness 构建者会给智能体 bash，因为它能覆盖所有没预料到的情况；只在结构能防止一类真实错误（文件编辑）或需要闸门（第 3 课）的地方，才增加专用工具。Claude Code 本身就是这样：专用的 Read、Edit、Grep 工具，再加上处理其余一切的 Bash。"
+  },
+  "decisions": [
+    {
+      "choice": {
+        "en": "Every field is a required string.",
+        "zh": "每个字段都是必填字符串。"
+      },
+      "alternatives": {
+        "en": "Typed schemas with numbers, enums, optional fields and nested objects; or `strict: true` for guaranteed schema-valid inputs.",
+        "zh": "带数字、枚举、可选字段和嵌套对象的类型化 schema；或者用 `strict: true` 保证输入符合 schema。"
+      },
+      "tradeoff": {
+        "en": "Strings keep the helper tiny and the model rarely gets them wrong. Typed schemas catch bad inputs earlier and document intent, at the cost of a longer definition on every call.",
+        "zh": "全用字符串让辅助函数极小，模型也很少填错。类型化 schema 能更早拦住错误输入、表达意图，代价是每次调用的定义更长。"
+      },
+      "wrongWhen": {
+        "en": "When a field has a small fixed set of values (an environment name, a severity) or a real number range. An enum there prevents a whole class of invalid calls.",
+        "zh": "当字段只有一小组固定取值（环境名、严重级别）或真实的数值范围时。在那里用枚举能防止一整类无效调用。"
+      }
+    },
+    {
+      "choice": {
+        "en": "A general bash tool instead of many specific tools.",
+        "zh": "用一个通用的 bash 工具，而不是很多专用工具。"
+      },
+      "alternatives": {
+        "en": "Dedicated `run_tests`, `git_status`, `install` tools; or a bash tool restricted to an allow-list of commands.",
+        "zh": "专用的 `run_tests`、`git_status`、`install` 工具；或者只允许白名单命令的 bash 工具。"
+      },
+      "tradeoff": {
+        "en": "bash keeps the list short and covers the unexpected. Specific tools are safer and easier to gate and audit, but every one adds tokens and a choice per step.",
+        "zh": "bash 让清单保持简短，并覆盖意外需求。专用工具更安全，更容易加闸门和审计，但每多一个都要增加 token 和每一步的选择。"
+      },
+      "wrongWhen": {
+        "en": "In a production or shared environment, or any domain where one wrong command is expensive (financial records, live databases). There, use narrow tools or an allow-listed shell inside a sandbox.",
+        "zh": "在生产或共享环境中，或任何一条错误命令代价很高的领域（财务记录、线上数据库）。那里应该用范围窄的工具，或在沙箱里使用白名单 shell。"
+      }
+    },
+    {
+      "choice": {
+        "en": "edit_file by exact unique snippet.",
+        "zh": "edit_file 按精确且唯一的片段修改。"
+      },
+      "alternatives": {
+        "en": "Whole-file rewrites with write_file; line-number edits; unified diffs/patches.",
+        "zh": "用 write_file 整体重写；按行号修改；统一 diff/补丁。"
+      },
+      "tradeoff": {
+        "en": "Snippet edits are small in tokens and safe to retry. Whole-file rewrites are simpler but cost the whole file in output tokens and can drop unrelated lines. Line numbers go stale after the first edit.",
+        "zh": "片段修改占用的 token 少，重试也安全。整体重写更简单，但要用整个文件的输出 token，还可能丢掉无关的行。行号在第一次修改后就会过时。"
+      },
+      "wrongWhen": {
+        "en": "For a brand-new file, or a file so small that rewriting it is cheaper than finding a unique snippet.",
+        "zh": "对全新文件，或者小到整体重写比找唯一片段更省事的文件。"
+      }
+    }
+  ],
+  "code": {
+    "file": "tools.ts + coding.ts",
+    "lang": "ts",
+    "src": "https://github.com/TejasQ/harness-workshop/blob/2/tools.ts",
+    "lines": [
+      {
+        "c": "export type Input = Record<string, string>;"
+      },
+      {
+        "c": "export type Tool = { definition: Anthropic.Tool; run: (input: Input) => Promise<string> };",
+        "n": {
+          "en": "The whole idea in one type: what the model reads, glued to what the harness runs.",
+          "zh": "整个思路就在这一个类型里：模型读的东西，和 harness 执行的东西，粘在一起。"
+        }
+      },
+      {
+        "c": ""
+      },
+      {
+        "c": "export function tool(name: string, description: string, fields: Input, run: Tool[\"run\"]): Tool {"
+      },
+      {
+        "c": "  const properties = Object.fromEntries(Object.entries(fields).map(([key, about]) =>",
+        "n": {
+          "en": "Each field description becomes part of the prompt. \"Like src/index.ts\" teaches the format by example.",
+          "zh": "每个字段描述都会成为提示词的一部分。“Like src/index.ts”用例子教会格式。"
+        }
+      },
+      {
+        "c": "    [key, { type: \"string\", description: about }]));"
+      },
+      {
+        "c": "  return { definition: { name, description, input_schema: { type: \"object\", properties, required: Object.keys(fields) } }, run };",
+        "n": {
+          "en": "Everything required: the model can't silently omit a path.",
+          "zh": "全部必填：模型不能悄悄漏掉 path。"
+        }
+      },
+      {
+        "c": "}"
+      },
+      {
+        "c": ""
+      },
+      {
+        "c": "export async function runTool(tools: Tool[], name: string, input: Input) {"
+      },
+      {
+        "c": "  const found = tools.find((entry) => entry.definition.name === name);"
+      },
+      {
+        "c": "  if (!found) throw new Error(`No tool called ${name}`);",
+        "n": {
+          "en": "Throw, don't exit. The loop turns this into an is_error result the model can read and recover from.",
+          "zh": "抛出异常，而不是退出。循环会把它变成模型能读到并据此恢复的 is_error 结果。"
+        }
+      },
+      {
+        "c": "  return await found.run(input);"
+      },
+      {
+        "c": "}"
+      },
+      {
+        "c": ""
+      },
+      {
+        "c": "// coding.ts: the tool list is the domain",
+        "n": {
+          "en": "Swap this array and the same loop works in another domain (lesson 7).",
+          "zh": "换掉这个数组，同一个循环就能用在另一个领域（第 7 课）。"
+        }
+      },
+      {
+        "c": "export const TOOLS: Tool[] = ["
+      },
+      {
+        "c": "  tool(\"read_file\", \"Read a text file, by its path relative to the project root.\", { path: \"Like src/index.ts\" },"
+      },
+      {
+        "c": "    async ({ path }) => await readFile(path, \"utf8\")),"
+      },
+      {
+        "c": "  tool(\"list_files\", \"List the files in a folder.\", { path: \"A folder, like . or src\" },"
+      },
+      {
+        "c": "    async ({ path }) => (await readdir(path, { recursive: true })).filter((f) => !f.includes(\"node_modules\")).join(\"\\n\")),",
+        "n": {
+          "en": "Filtering node_modules keeps one listing from flooding the context with thousands of lines.",
+          "zh": "过滤 node_modules，避免一次列表就用几千行塞满上下文。"
+        }
+      },
+      {
+        "c": "  tool(\"write_file\", \"Create or overwrite a whole file.\", { path: \"The file\", content: \"Its full new content\" }, …),"
+      },
+      {
+        "c": "  tool(\"edit_file\", \"Replace one exact snippet in a file. old must appear exactly once.\", { path, old, new },",
+        "n": {
+          "en": "The rule is in the description too, so the model knows it before it fails.",
+          "zh": "规则也写进了描述里，让模型在失败之前就知道。"
+        }
+      },
+      {
+        "c": "    async ({ path, old, new: replacement }) => {"
+      },
+      {
+        "c": "      const text = await readFile(path, \"utf8\");"
+      },
+      {
+        "c": "      if (text.split(old).length !== 2) throw new Error(\"old must appear exactly once in the file\");",
+        "n": {
+          "en": "Splitting on a string that occurs once yields two pieces. Zero or two-plus occurrences fail loudly, and a repeated edit fails instead of corrupting the file.",
+          "zh": "用只出现一次的字符串切分会得到两段。出现零次或两次以上都会明确失败；重复的修改会失败，而不是把文件改坏。"
+        }
+      },
+      {
+        "c": "      await writeFile(path, text.replace(old, replacement));"
+      },
+      {
+        "c": "      return `edited ${path}`;",
+        "n": {
+          "en": "A short text result: enough for the next decision, cheap in context.",
+          "zh": "简短的文字结果：足够做下一步决策，又不占上下文。"
+        }
+      },
+      {
+        "c": "    }),"
+      },
+      {
+        "c": "  tool(\"bash\", \"Run a shell command in the project root and return its output.\", { command: \"Like pnpm test\" },"
+      },
+      {
+        "c": "    async ({ command }) => execSync(command, { encoding: \"utf8\", stdio: \"pipe\" })),",
+        "n": {
+          "en": "The universal tool, with no gate yet. execSync throws on a non-zero exit, so a failing test comes back as an error result with its output.",
+          "zh": "万能工具，目前还没有闸门。execSync 在非零退出码时抛出异常，所以失败的测试会连同输出一起作为错误结果返回。"
+        }
+      },
+      {
+        "c": "];"
+      }
+    ]
+  },
+  "apply": {
+    "en": "**Run the workshop step.**\n\n```\ngit clone https://github.com/TejasQ/harness-workshop && cd harness-workshop\npnpm install && cp .env.example .env    # set ANTHROPIC_API_KEY, or run: ant auth login\ngit show origin/2:CHANGELOG.md          # read the step-2 prompt\n```\n\nPaste the step-2 **Prompt** into Claude Code on the step-1 code (`git restore --source origin/1 -- .`), then `pnpm start` and try *\"Add hello.ts that prints today's date, then run it.\"* Compare with the reference: `git diff origin/2 -- '*.ts'`.\n\n**Acceptance checks (checks decide, claims don't):**\n1. The terminal shows `list_files` or `write_file`, then `bash`, and `hello.ts` exists and runs.\n2. Put the word `TODO` twice in a file and ask the agent to change \"TODO\" to \"DONE\": the first `edit_file` returns the \"exactly once\" error, and a later call succeeds with a longer snippet.\n3. Ask *\"Use the deploy tool.\"*: the result is `No tool called deploy` with `is_error`, and the process keeps running.\n\n**Variant for your domain.** For a DoD budget-data agent, replace `coding.ts` with a `budget.ts` registry of three task-shaped tools: `find_obligations(program, fiscal_year)` returning a 10-line summary, `compare_to_plan(program)` returning variances over a threshold, and `read_document(path)` for supporting files. No raw SQL tool and no bash. Check: ask \"Which programs are more than 10% over plan in FY26?\" and confirm it answers in at most 3 tool calls, with every number traceable to a tool result.",
+    "zh": "**运行工作坊这一步。**\n\n```\ngit clone https://github.com/TejasQ/harness-workshop && cd harness-workshop\npnpm install && cp .env.example .env    # 设置 ANTHROPIC_API_KEY，或运行：ant auth login\ngit show origin/2:CHANGELOG.md          # 阅读第 2 步的提示词\n```\n\n在第 1 步的代码上（`git restore --source origin/1 -- .`），把第 2 步的 **Prompt** 粘贴进 Claude Code，然后 `pnpm start`，试试 *“Add hello.ts that prints today's date, then run it.”*。与参考实现对比：`git diff origin/2 -- '*.ts'`。\n\n**验收检查（检查说了算，声明不算）：**\n1. 终端先显示 `list_files` 或 `write_file`，然后是 `bash`，并且 `hello.ts` 存在且能运行。\n2. 在一个文件里写两次 `TODO`，让智能体把 “TODO” 改成 “DONE”：第一次 `edit_file` 返回“恰好一次”的错误，之后的调用用更长的片段成功。\n3. 输入 *“Use the deploy tool.”*：结果是带 `is_error` 的 `No tool called deploy`，进程继续运行。\n\n**用在你的领域。** 对于一个 DoD 预算数据智能体，把 `coding.ts` 换成 `budget.ts` 注册表，只放三个按任务设计的工具：`find_obligations(program, fiscal_year)` 返回 10 行摘要，`compare_to_plan(program)` 返回超过阈值的差异，`read_document(path)` 读取支撑文件。不提供原始 SQL 工具，也不提供 bash。检查：问“FY26 哪些项目超出计划 10% 以上？”，确认它在最多 3 次工具调用内回答，而且每个数字都能追溯到某个工具结果。"
+  },
+  "claudeCode": {
+    "href": "/loop/tool-calls",
+    "label": {
+      "en": "How Claude Code's tool calls work",
+      "zh": "Claude Code 的工具调用如何运作"
+    }
+  },
+  "check": [
+    {
+      "q": {
+        "en": "Your agent has 40 tools and is slow and expensive even on simple questions. Without changing the model, what are the two mechanisms behind that, and what do you change first?",
+        "zh": "你的智能体有 40 个工具，即使是简单问题也又慢又贵。在不换模型的前提下，背后是哪两个机制？你先改什么？"
+      },
+      "a": {
+        "en": "Every definition is sent at the front of every call, so 40 tools add thousands of input tokens per step (cost), and each one is an option the model weighs (attention, more wrong picks and extra steps). Consolidate into fewer task-shaped tools, shorten descriptions, and cache the stable tool prefix.",
+        "zh": "每个定义都在每次调用的最前面发送，40 个工具每一步都增加几千输入 token（成本）；每个工具都是模型要权衡的选项（注意力，更多选错和多余步骤）。把工具合并成更少的按任务设计的工具，缩短描述，并缓存稳定的工具前缀。"
+      }
+    },
+    {
+      "q": {
+        "en": "The model resends an edit_file call that already succeeded. What happens with the exactly-once rule, and what would happen with a naive replace-all?",
+        "zh": "模型重发了一个已经成功的 edit_file 调用。有“恰好一次”规则时会怎样？用天真的全部替换又会怎样？"
+      },
+      "a": {
+        "en": "With exactly-once, `old` no longer exists, so the call fails loudly and the file is unchanged. A naive replace finds nothing and reports success (misleading), or, if the new text contains the old text, edits again and corrupts the file.",
+        "zh": "有“恰好一次”时，`old` 已不存在，调用会明确失败，文件不变。天真的替换找不到内容却报告成功（误导）；如果新文本里包含旧文本，还会再改一次，把文件改坏。"
+      }
+    },
+    {
+      "q": {
+        "en": "Why must a tool exception come back as a tool_result with is_error instead of being thrown out of the loop? Name two reasons.",
+        "zh": "为什么工具异常必须作为带 is_error 的 tool_result 返回，而不是抛出循环？说出两个原因。"
+      },
+      "a": {
+        "en": "The model can read the error and fix its own mistake next step (recovery is cheaper than up-front validation). And the API requires one tool_result per tool_use in the next user message; dropping one makes the next request invalid, and crashing loses the whole history.",
+        "zh": "模型能读到错误并在下一步纠正自己（恢复比事先校验更便宜）。而且 API 要求下一条用户消息里每个 tool_use 都对应一个 tool_result；漏掉一个会让下一次请求无效，崩溃则会丢掉全部历史。"
+      }
+    },
+    {
+      "q": {
+        "en": "When is giving an agent a raw bash tool the wrong design?",
+        "zh": "什么时候给智能体一个原始 bash 工具是错误的设计？"
+      },
+      "a": {
+        "en": "When one wrong command is costly or irreversible (production systems, shared data, financial records) and there is no sandbox or gate. Then use narrow task tools or an allow-listed shell in a sandbox, and gate anything that changes state.",
+        "zh": "当一条错误命令代价高昂或不可逆（生产系统、共享数据、财务记录），又没有沙箱或闸门时。这时应使用范围窄的任务型工具，或在沙箱里使用白名单 shell，并对任何改变状态的操作加闸门。"
+      }
+    }
+  ],
+  "sources": [
+    {
+      "t": "Build a Coding Agent Harness From an Empty Loop, Tejas Kumar (2026-12-03)",
+      "u": "https://www.youtube.com/watch?v=hUCn9ZnXujQ",
+      "k": "talk"
+    },
+    {
+      "t": "TejasQ/harness-workshop, branch 2 (MIT)",
+      "u": "https://github.com/TejasQ/harness-workshop/tree/2",
+      "k": "repo"
+    },
+    {
+      "t": "How to Build a Coding Agent Harness From an Empty Loop, Tejas Kumar (blog)",
+      "u": "https://tej.as/blog/how-to-build-a-coding-agent-harness",
+      "k": "blog"
+    },
+    {
+      "t": "Talk page and write-up, AI Engineer Code Summit (2026-11-10)",
+      "u": "https://ai.engineer/talks/hUCn9ZnXujQ-build-coding-agent-harness-from-empty-loop",
+      "k": "talk"
+    },
+    {
+      "t": "Writing effective tools for agents, with agents (2025-09-11)",
+      "u": "https://www.anthropic.com/research/writing-tools-for-agents",
+      "k": "post"
+    },
+    {
+      "t": "Tool use with Claude: strict tool use and parallel calls",
+      "u": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview",
+      "k": "docs"
+    }
+  ],
+  "related": [
+    "h1-one-tool",
+    "h3-guardrails",
+    "h7-new-domain"
+  ]
+}

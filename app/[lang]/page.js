@@ -5,6 +5,9 @@ import { listConcepts, pick, colorOf, mdInline } from "../../lib/loop";
 import { getUi } from "../../lib/ui";
 import { ConceptIcon } from "../../lib/icons";
 import HeroRing from "../../components/HeroRing";
+import HarnessGrowth from "../../components/lecture/HarnessGrowth";
+import { listLessons } from "../../lib/lecture";
+import { lectureUi } from "../../lib/lectureUi";
 
 function latestEvents(n) {
   try {
@@ -23,9 +26,11 @@ export default async function Home({ params }) {
   const s = getUi(lang);
   const all = listConcepts();
   const checked = all.map((c) => c.lastChecked).sort().at(-1);
-  const stats = all.map((c) => ({ c, n: c.numbers?.[0] })).filter((x) => x.n);
   const events = latestEvents(6);
-  const byId = Object.fromEntries(all.map((c) => [c.id, c]));
+  const improve = listConcepts("improve");
+  const u = lectureUi(lang);
+  const harness = listLessons("harness");
+  const frontier = listLessons("frontier");
 
   return (
     <>
@@ -35,16 +40,52 @@ export default async function Home({ params }) {
           <h1>{s.heroTitleA}<em>{s.heroTitleB}</em>{s.heroTitleC}</h1>
           <p className="lede">{s.heroLede}</p>
           <div className="cta">
-            <Link className="btn primary" href={`/${lang}/loop/the-loop`}>{s.heroStart} →</Link>
-            <Link className="btn" href={`/${lang}/evolution`}>{s.heroChanged}</Link>
+            <Link className="btn primary" href={`/${lang}/harness`}>{s.heroStart} →</Link>
+            <Link className="btn" href={`/${lang}/frontier`}>{s.heroChanged} →</Link>
           </div>
         </div>
         <div className="hero-art"><HeroRing lang={lang} /></div>
       </section>
 
+
       <section className="section">
         <div className="section-head">
-          <div><h2>{s.loopTitle}</h2><p>{s.loopIntro}</p></div>
+          <div><h2>{u.harness}</h2><p>{u.harnessIntro}</p></div>
+          <Link className="btn primary" href={`/${lang}/harness`}>{u.start} →</Link>
+        </div>
+        <div className="split">
+          <div className="dg"><HarnessGrowth stage={7} lang={lang} /></div>
+          <ol className="loop-list" style={{ listStyle: "none", padding: 0, margin: 0 }}>
+            {harness.map((l) => (
+              <li key={l.id}>
+                <Link href={`/${lang}/harness/${l.id}`} className="loop-row compact" style={{ "--c": `var(--${colorOf(l.order)})` }}>
+                  <span className="n">{l.stage}</span><span><h3>{pick(l.title, lang)}</h3></span>
+                </Link>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      <section className="section">
+        <div className="section-head">
+          <div><h2>{u.frontier}</h2><p>{u.frontierIntro}</p></div>
+          <Link className="btn" href={`/${lang}/frontier`}>{u.frontier} →</Link>
+        </div>
+        <div className="grid g2">
+          {frontier.map((l) => (
+            <Link key={l.id} href={`/${lang}/frontier/${l.id}`} className="concept-card" style={{ "--c": `var(--${colorOf(l.order + 4)})`, minHeight: 200 }}>
+              <span className="num">{String(l.order).padStart(2, "0")}</span>
+              <h3>{pick(l.title, lang)}</h3>
+              <p>{pick(l.hook, lang)}</p>
+              <span className="meta">{l.minutes} {u.minutes}</span>
+            </Link>
+          ))}
+        </div>
+      </section>
+      <section className="section">
+        <div className="section-head">
+          <div><h2>{s.navLoop}</h2><p>{s.loopIntro}</p></div>
         </div>
         <div className="grid g4">
           {all.map((c) => {
@@ -62,32 +103,25 @@ export default async function Home({ params }) {
         </div>
       </section>
 
-      <section className="section">
-        <div className="section-head"><div><h2>{s.numbersTitle}</h2><p>{s.numbersIntro}</p></div></div>
-        <div className="numbers n8">
-          {stats.map(({ c, n }) => (
-            <div key={c.id} className="stat" style={{ "--c": `var(--${colorOf(c.order)})` }}>
-              <b>{n.value}</b>
-              <span>{pick(n.label, lang)}</span>
-              <Link href={`/${lang}/loop/${c.id}`} style={{ fontFamily: "var(--mono)", fontSize: ".72rem", color: "var(--text-3)" }}>{pick(c.title, lang)} →</Link>
-              {n.src && <a href={n.src} target="_blank" rel="noreferrer">{host(n.src)} ↗</a>}
-            </div>
-          ))}
-        </div>
-      </section>
 
       <section className="section">
-        <div className="section-head"><div><h2>{s.pathTitle}</h2></div></div>
-        <ol className="path">
-          {s.path.map(([id, t, sub], i) => (
-            <li key={id} style={{ "--c": `var(--${colorOf(byId[id]?.order ?? 1)})` }}>
-              <Link href={`/${lang}/loop/${id}`}>
-                <span className="n">{i + 1}</span>
-                <span><b>{t}</b><small>{sub}</small></span>
-              </Link>
-            </li>
+        <div className="section-head">
+          <div><h2>{s.improveTitle}</h2><p>{s.improveHomeIntro}</p></div>
+          <div className="row">
+            <Link className="btn" href={`/${lang}/improve/audit`}>{s.auditCta}</Link>
+            <Link className="btn primary" href={`/${lang}/improve`}>{s.improveStart} →</Link>
+          </div>
+        </div>
+        <div className="grid g4">
+          {improve.map((c) => (
+            <Link key={c.id} href={`/${lang}/improve/${c.id}`} className="concept-card" style={{ "--c": `var(--${colorOf(c.order + 3)})`, minHeight: 190 }}>
+              <span className="glyph"><ConceptIcon id={c.id} /></span>
+              <span className="num">{String(c.order).padStart(2, "0")}</span>
+              <h3>{pick(c.title, lang)}</h3>
+              <p>{pick(c.hook, lang)}</p>
+            </Link>
           ))}
-        </ol>
+        </div>
       </section>
 
       {events.length > 0 && (
@@ -107,17 +141,6 @@ export default async function Home({ params }) {
         </section>
       )}
 
-      <section className="section">
-        <div className="section-head"><div><h2>{s.otherTitle}</h2></div></div>
-        <div className="grid g3">
-          {s.more.map(([seg, label, sub]) => (
-            <Link key={seg} href={`/${lang}/${seg}`} className="card" style={{ display: "block" }}>
-              <h3 style={{ margin: "0 0 6px" }}>{label}</h3>
-              <p className="muted" style={{ margin: 0 }}>{sub}</p>
-            </Link>
-          ))}
-        </div>
-      </section>
     </>
   );
 }

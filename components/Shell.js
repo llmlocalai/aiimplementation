@@ -40,9 +40,11 @@ export default function Shell({ lang, s }) {
   const swap = (to) => path.replace(/^\/(en|zh)(?=\/|$)/, `/${to}`);
   const is = (seg) => path.startsWith(`/${lang}/${seg}`);
   const main = [
+    ["harness", s.navHarness],
+    ["frontier", s.navFrontier],
     ["loop", s.navLoop],
+    ["improve", s.navImprove],
     ["evolution", s.navEvo],
-    ["journal", s.navJournal],
   ];
   return (
     <>
@@ -55,14 +57,6 @@ export default function Shell({ lang, s }) {
           {main.map(([seg, label]) => (
             <Link key={seg} href={`/${lang}/${seg}`} className={is(seg) ? "on" : ""}>{label}</Link>
           ))}
-          <details className="more" key={path}>
-            <summary>{s.navMore} <span aria-hidden>▾</span></summary>
-            <div className="more-menu">
-              {s.more.map(([seg, label, sub]) => (
-                <Link key={seg} href={`/${lang}/${seg}`}>{label}<small>{sub}</small></Link>
-              ))}
-            </div>
-          </details>
         </nav>
         <div className="spacer" />
         <div className="seg" role="group" aria-label="Language">
@@ -79,10 +73,6 @@ export default function Shell({ lang, s }) {
           <button className="scrim" aria-label={s.menu} onClick={() => setOpen(false)} />
           <nav className="drawer" aria-label="Menu">
             {main.map(([seg, label]) => (
-              <Link key={seg} href={`/${lang}/${seg}`} className={is(seg) ? "on" : ""}>{label}</Link>
-            ))}
-            <div className="group">{s.navMore}</div>
-            {s.more.map(([seg, label]) => (
               <Link key={seg} href={`/${lang}/${seg}`} className={is(seg) ? "on" : ""}>{label}</Link>
             ))}
           </nav>

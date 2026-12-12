@@ -1,0 +1,404 @@
+{
+  "criteria": [
+    {
+      "id": "depth",
+      "label": {
+        "en": "Depth: mechanism, why, failure modes",
+        "zh": "深度：机制、原因、失败模式"
+      }
+    },
+    {
+      "id": "intuition",
+      "label": {
+        "en": "Intuition: diagrams you can play with",
+        "zh": "直观：可以动手玩的图"
+      }
+    },
+    {
+      "id": "ui",
+      "label": {
+        "en": "UI quality",
+        "zh": "界面质量"
+      }
+    },
+    {
+      "id": "bilingual",
+      "label": {
+        "en": "EN and ZH one for one",
+        "zh": "中英文一一对应"
+      }
+    },
+    {
+      "id": "sourcing",
+      "label": {
+        "en": "Dated, public sources",
+        "zh": "带日期的公开来源"
+      }
+    },
+    {
+      "id": "yours",
+      "label": {
+        "en": "Applies to ds's own repos",
+        "zh": "落到 ds 自己的仓库"
+      }
+    }
+  ],
+  "entries": [
+    {
+      "version": 1,
+      "date": "2026-12-12",
+      "commit": "a2b6766",
+      "title": {
+        "en": "First build: a bilingual site of building blocks",
+        "zh": "第一版：一个讲构建模块的双语网站"
+      },
+      "verdict": {
+        "en": "\"very disappointing\": shallow content, terrible UI",
+        "zh": "“非常失望”：内容浅，界面糟糕"
+      },
+      "weak": [
+        {
+          "en": "No predecessor to audit. The build checked only that the site compiles.",
+          "zh": "没有上一版可审计。构建只检查了网站能否编译。"
+        }
+      ],
+      "changed": [
+        {
+          "en": "Eleven building-block pages as Markdown pairs, an intent page, an evolution timeline and two journal entries.",
+          "zh": "十一个以 Markdown 文件对形式写成的构建模块页面、一个意图页、一条演变时间线和两篇日志。"
+        }
+      ],
+      "next": [
+        {
+          "en": "Planned at the time: more journal entries. ds's verdict replaced that plan.",
+          "zh": "当时的计划：多写几篇日志。ds 的评价推翻了这个计划。"
+        }
+      ],
+      "scores": {
+        "depth": 3,
+        "intuition": 2,
+        "ui": 3,
+        "bilingual": 6,
+        "sourcing": 4,
+        "yours": 3
+      },
+      "metrics": {
+        "loop": {
+          "concepts": 0
+        }
+      }
+    },
+    {
+      "version": 2,
+      "date": "2026-12-12",
+      "commit": "6f69db4",
+      "title": {
+        "en": "Rebuild: the agent loop in eight concepts",
+        "zh": "重建：用八个概念讲智能体循环"
+      },
+      "verdict": {
+        "en": "\"push\": approved",
+        "zh": "“push”：批准"
+      },
+      "weak": [
+        {
+          "en": "v1 described features instead of explaining them: what each block is, not why it works or how it fails.",
+          "zh": "v1 只是在描述功能，而不是讲清楚它们：讲了每个模块是什么，没讲它为什么有效、会怎样失败。"
+        },
+        {
+          "en": "Text cards only. Nothing showed the mechanism moving.",
+          "zh": "只有文字卡片，没有任何东西让人看到机制如何运转。"
+        },
+        {
+          "en": "The only check was `next build`, which proves it compiles, not that it meets ds's bar.",
+          "zh": "唯一的检查是 `next build`，它只能证明能编译，不能证明达到了 ds 的标准。"
+        },
+        {
+          "en": "ds's feedback lived only in the chat. Nothing carried it into the next session.",
+          "zh": "ds 的反馈只存在于聊天里，没有任何东西把它带进下一次会话。"
+        }
+      ],
+      "changed": [
+        {
+          "en": "Eight concept pages, about 30 KB each, every one with the same twelve sections and an interactive diagram.",
+          "zh": "八个概念页，每页约 30 KB，都有同样的十二个板块和一张交互图。"
+        },
+        {
+          "en": "A new design system: tokens, light and dark themes, a mobile drawer.",
+          "zh": "新的设计系统：设计变量、浅色和深色主题、移动端抽屉菜单。"
+        },
+        {
+          "en": "Screenshots in EN and ZH at desktop and mobile widths, and ds's approval before any push.",
+          "zh": "中英文在桌面和移动宽度下的截图，以及推送前必须经过 ds 批准。"
+        }
+      ],
+      "next": [
+        {
+          "en": "ds asked for recursive self-improvement, and for the site to improve itself.",
+          "zh": "ds 要求加入递归式自我改进，并让网站自己改进自己。"
+        }
+      ],
+      "scores": {
+        "depth": 7,
+        "intuition": 7,
+        "ui": 7,
+        "bilingual": 8,
+        "sourcing": 8,
+        "yours": 7
+      },
+      "metrics": {
+        "loop": {
+          "concepts": 8
+        }
+      }
+    },
+    {
+      "version": 3,
+      "date": "2026-12-12",
+      "commit": null,
+      "title": {
+        "en": "Recursive self-improvement, and this audit log",
+        "zh": "递归式自我改进，以及这份审计记录"
+      },
+      "weak": [
+        {
+          "en": "v2 explained one run of the loop, but not how runs make the next run better.",
+          "zh": "v2 讲清了循环的一次运行，却没讲每次运行如何让下一次更好。"
+        },
+        {
+          "en": "The site could not improve itself: no record of what was weak, no check beyond the build, no memory of ds's feedback. The project's auto-memory folder was still empty after two rounds of \"go deeper\".",
+          "zh": "网站无法改进自己：没有“哪里薄弱”的记录，构建之外没有检查，也没有记住 ds 的反馈。在两轮“要更深”的反馈之后，这个项目的自动记忆文件夹仍然是空的。"
+        },
+        {
+          "en": "Content checks were by eye. A missing Chinese section or a broken related link would have shipped.",
+          "zh": "内容检查全靠肉眼。缺一段中文、断一个相关链接，都可能直接上线。"
+        }
+      ],
+      "changed": [
+        {
+          "en": "A second section, eight concepts at /improve, each with an interactive diagram, written from 12 papers and Anthropic's public posts and CHANGELOG.",
+          "zh": "第二个板块：/improve 下的八个概念，每个都有交互图，依据 12 篇论文以及 Anthropic 公开的文章和更新日志写成。"
+        },
+        {
+          "en": "`npm run audit` now runs inside `npm run build`: sections present, EN and ZH one for one, sources, dates, related links. Errors stop the build.",
+          "zh": "`npm run audit` 现在在 `npm run build` 里运行：检查板块齐全、中英文一一对应、来源、日期、相关链接。出错就终止构建。"
+        },
+        {
+          "en": "This page, the checklist in `scripts/self-audit.md`, and the first auto-memory note for this project, recording ds's depth bar.",
+          "zh": "本页、`scripts/self-audit.md` 里的检查清单，以及这个项目的第一条自动记忆笔记，记下了 ds 的深度标准。"
+        }
+      ],
+      "next": [
+        {
+          "en": "ds asked for a mastery course, \"Become the harness builder\", built around a workshop talk.",
+          "zh": "ds 要求做一门精通课程“成为 harness 构建者”，以一场工作坊演讲为主线。"
+        },
+        {
+          "en": "Add a check that every route renders with no console errors at 390 px and 1300 px.",
+          "zh": "增加一项检查：每个路由在 390 px 和 1300 px 下渲染时都没有控制台错误。"
+        }
+      ],
+      "scores": {
+        "depth": 8,
+        "intuition": 8,
+        "ui": 7,
+        "bilingual": 8,
+        "sourcing": 9,
+        "yours": 8
+      }
+    },
+    {
+      "version": 4,
+      "date": "2026-12-12",
+      "commit": null,
+      "title": {
+        "en": "Deep audit against the evolving ask: two lecture tracks, nine pages removed",
+        "zh": "对照不断演进的要求做深度审计：两条讲座轨道，删除九个页面"
+      },
+      "weak": [
+        {
+          "en": "Half the site did not transfer skill. Nine pages under \"More\" were link lists, exam weightings, a first-person build diary or older drafts of what /loop now does better.",
+          "zh": "网站有一半内容并不传授能力。\"更多\"下的九个页面是链接合集、考试权重、第一人称的构建日记，或者是 /loop 现在已经讲得更好的旧稿。"
+        },
+        {
+          "en": "Nothing taught building: you could read how Claude Code works, but not build a harness or a model yourself, with the math and the checks.",
+          "zh": "没有任何内容教你构建：你能读到 Claude Code 如何工作，却没法带着数学和检查亲手搭一个 harness 或一个模型。"
+        },
+        {
+          "en": "The ask lived only in chat. Each build re-derived it from memory, and it drifted toward paths and schedules that ds then rejected.",
+          "zh": "要求只存在于聊天记录里。每次构建都凭记忆重新推导，结果偏向了学习路径和计划表，被 ds 否决。"
+        }
+      ],
+      "changed": [
+        {
+          "en": "docs/ask.md: the living ask in English and Chinese, with a dated change log. The build fails if it is missing.",
+          "zh": "docs/ask.md：中英文的活文档，附带日期变更记录。缺少它构建就会失败。"
+        },
+        {
+          "en": "Build a harness: nine lessons from an empty loop to a rented one, each with a stepped lecture over a growing diagram, a without/with failure demo, derived math, design decisions, annotated workshop code and a build you do yourself.",
+          "zh": "构建 harness：九课，从空循环到租用的循环。每课都有配合逐步生长图示的分步讲座、有无对照的故障演示、推导出的数学、设计决策、带注释的工作坊代码，以及由你亲手完成的构建。"
+        },
+        {
+          "en": "From scratch: micrograd and Let's build GPT at full depth, with a live backprop graph, a neuron, an attention heatmap, temperature sampling, and a bigram model that really trains in the browser.",
+          "zh": "从零开始：micrograd 和 Let's build GPT 讲到底，配有实时反向传播图、单个神经元、注意力热力图、温度采样，以及一个真的在浏览器里训练的 bigram 模型。"
+        },
+        {
+          "en": "Removed nine pages and redirected each old address to the page that replaced it. Navigation is now the four deep sections plus the changelog.",
+          "zh": "删除九个页面，每个旧地址都重定向到取代它的页面。导航现在只有四个深度板块和更新记录。"
+        },
+        {
+          "en": "The self-audit checks every lesson layer in both languages, widget and demo names, track order and related links. The published source export now skips images, archives and secret files.",
+          "zh": "自检会检查每一课的每一层是否中英齐全、组件和演示名称、轨道顺序和相关链接。公开的源码导出现在会跳过图片、压缩包和密钥文件。"
+        }
+      ],
+      "next": [
+        {
+          "en": "Rewrite /improve/apply-it without the weekly-habit framing that docs/ask.md now rules out.",
+          "zh": "按 docs/ask.md 的要求，去掉 /improve/apply-it 中\"每周习惯\"的框架，重写这一页。"
+        },
+        {
+          "en": "Add the \"how the experts think\" layer to the eight /loop pages.",
+          "zh": "给 /loop 的八个页面补上\"专家怎么想\"这一层。"
+        },
+        {
+          "en": "Frontier lessons still to write: initialization and batchnorm, BPE, scaling and throughput, pretraining to RLHF, Software 1.0/2.0/3.0, the LLM OS; then Anthropic practice: context engineering, tool design, evals, multi-agent, long-running harnesses, interpretability.",
+          "zh": "从零开始轨道还要写：初始化与 batchnorm、BPE、规模与吞吐、从预训练到 RLHF、软件 1.0/2.0/3.0、LLM 操作系统；然后是 Anthropic 实践：上下文工程、工具设计、评测、多智能体、长时运行的 harness、可解释性。"
+        },
+        {
+          "en": "Retag /evolution events to the eight /loop concepts; they still use the old 11-block numbering.",
+          "zh": "把 /evolution 的事件重新标到 /loop 的八个概念上；它们仍在用旧的 11 模块编号。"
+        }
+      ],
+      "pages": [
+        {
+          "page": "/",
+          "decision": "replace",
+          "reason": {
+            "en": "Rebuilt around the four deep sections; removed the numbers grid, the 20-minute path and the More cards.",
+            "zh": "围绕四个深度板块重建；删除了数字网格、\"20 分钟路径\"和\"更多\"卡片。"
+          }
+        },
+        {
+          "page": "/harness",
+          "decision": "new",
+          "reason": {
+            "en": "The harness lecture course ds asked for: the site itself is the lecturer.",
+            "zh": "ds 要求的 harness 讲座课程：由网站本身来讲课。"
+          }
+        },
+        {
+          "page": "/frontier",
+          "decision": "new",
+          "reason": {
+            "en": "From-scratch ML at the level ds asked for, starting with micrograd and GPT.",
+            "zh": "按 ds 要求的水平从零讲机器学习，从 micrograd 和 GPT 开始。"
+          }
+        },
+        {
+          "page": "/loop (8 pages)",
+          "decision": "enhance",
+          "reason": {
+            "en": "Deep and interactive already; missing the expert-thinking layer. Renamed in the nav to Inside Claude Code.",
+            "zh": "已经有深度和交互，但缺少\"专家怎么想\"一层。导航中改名为\"Claude Code 内部\"。"
+          }
+        },
+        {
+          "page": "/improve (8 pages)",
+          "decision": "enhance",
+          "reason": {
+            "en": "Keeps its depth; apply-it was retitled, and its weekly-habit framing is the next fix.",
+            "zh": "保留其深度；apply-it 已改标题，其中\"每周习惯\"的框架是下一步要改的。"
+          }
+        },
+        {
+          "page": "/improve/audit",
+          "decision": "keep",
+          "reason": {
+            "en": "The site's record of its own improvement; now also lists page-by-page decisions.",
+            "zh": "网站对自身改进的记录；现在还列出逐页决定。"
+          }
+        },
+        {
+          "page": "/evolution",
+          "decision": "keep",
+          "reason": {
+            "en": "The one cross-cutting changelog of how Claude Code evolves; tags need updating.",
+            "zh": "唯一一份贯穿全站的 Claude Code 演进记录；标签需要更新。"
+          }
+        },
+        {
+          "page": "/how",
+          "decision": "remove",
+          "reason": {
+            "en": "Five animated scenes that the /loop diagrams now do better. Redirects to /loop.",
+            "zh": "五个动画场景，/loop 的图示现在做得更好。重定向到 /loop。"
+          }
+        },
+        {
+          "page": "/blocks",
+          "decision": "remove",
+          "reason": {
+            "en": "The older first-person capability map, superseded by /loop. Redirects to /loop.",
+            "zh": "较早的第一人称能力地图，已被 /loop 取代。重定向到 /loop。"
+          }
+        },
+        {
+          "page": "/build",
+          "decision": "replace",
+          "reason": {
+            "en": "A 20-line loop; replaced by harness lessons 0 to 2. Redirects to lesson 0.",
+            "zh": "一个 20 行的循环；由 harness 第 0 到 2 课取代。重定向到第 0 课。"
+          }
+        },
+        {
+          "page": "/playbook",
+          "decision": "replace",
+          "reason": {
+            "en": "A checklist; replaced by the capstone in harness lesson 8. Redirects there.",
+            "zh": "一份清单；由 harness 第 8 课的综合项目取代。重定向到那里。"
+          }
+        },
+        {
+          "page": "/community",
+          "decision": "remove",
+          "reason": {
+            "en": "A page of links, which the ask rules out. Redirects to /harness.",
+            "zh": "一页链接合集，这正是要求所排除的。重定向到 /harness。"
+          }
+        },
+        {
+          "page": "/exams",
+          "decision": "remove",
+          "reason": {
+            "en": "Third-party exam weightings; they teach no mechanism. Redirects to /loop.",
+            "zh": "第三方的考试权重，不传授任何机制。重定向到 /loop。"
+          }
+        },
+        {
+          "page": "/process",
+          "decision": "remove",
+          "reason": {
+            "en": "A self-referential build diary; the audit log records what matters. Redirects to /improve/audit.",
+            "zh": "自我指涉的构建日记；审计记录已记下重要内容。重定向到 /improve/audit。"
+          }
+        },
+        {
+          "page": "/journal (2 entries)",
+          "decision": "remove",
+          "reason": {
+            "en": "Same reason as /process. Redirects to /improve/audit.",
+            "zh": "理由同 /process。重定向到 /improve/audit。"
+          }
+        }
+      ],
+      "scores": {
+        "depth": 9,
+        "intuition": 9,
+        "ui": 7,
+        "bilingual": 8,
+        "sourcing": 8,
+        "yours": 8
+      }
+    }
+  ]
+}

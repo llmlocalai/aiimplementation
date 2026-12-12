@@ -1,0 +1,524 @@
+{
+  "id": "f2-build-gpt",
+  "track": "frontier",
+  "order": 2,
+  "title": {
+    "en": "Let's build GPT: attention, the transformer block, the training loop",
+    "zh": "从零构建 GPT：注意力、Transformer 块与训练循环"
+  },
+  "hook": {
+    "en": "A GPT is one idea repeated: every position asks the earlier positions a question, takes a weighted average of their answers, thinks about it, and adds the result to a running stream. Derive each piece and you can build one from an empty file.",
+    "zh": "GPT 就是一个想法的反复叠加：每个位置向前面的位置提出一个问题，对它们的回答取加权平均，消化一下，再把结果加进一条持续流动的信息流。把每一块都推导出来，你就能从一个空文件开始搭出一个 GPT。"
+  },
+  "minutes": 40,
+  "lastChecked": "2026-12-12",
+  "credit": {
+    "en": "Follows the build order of Andrej Karpathy's public lecture \"Let's build GPT\" and his nanoGPT repo (MIT). Explanation, derivations and code written for this site.",
+    "zh": "按照 Andrej Karpathy 公开课 “Let's build GPT” 及其 nanoGPT 仓库（MIT 许可）的构建顺序展开。讲解、推导和代码均为本站原创。"
+  },
+  "widgets": [
+    "attention",
+    "softmax-temp",
+    "loss-curve"
+  ],
+  "narration": [
+    {
+      "en": "Start with the dumbest model that could work. Give it 65 characters, ask it to guess the next one, and it is pure chance: one in 65. Its loss is ln(65), about 4.17. Remember that number. It tells you whether your model is broken before you train a single step.",
+      "zh": "先从最笨但能跑的模型开始。给它 65 个字符，让它猜下一个，纯靠运气：65 分之一。它的损失是 ln(65)，约 4.17。记住这个数：训练一步之前，它就能告诉你模型是不是坏的。",
+      "focus": "objective"
+    },
+    {
+      "en": "A bigram model looks only at the current character. It learns that 'q' is followed by 'u', and gets the loss down to about 2.5. Then it hits a wall, because it has no memory of anything before the current character.",
+      "zh": "二元模型（bigram）只看当前这个字符。它学会了 q 后面跟 u，把损失降到 2.5 左右，然后就撞墙了，因为它记不住当前字符之前的任何东西。",
+      "focus": "bigram"
+    },
+    {
+      "en": "So the tokens have to talk to each other. The simplest version is just averaging everything that came before you. Watch the triangle: row one sees one token, row four sees four, each with equal weight. That is a matrix multiply with a lower-triangular matrix.",
+      "zh": "所以 token 之间必须交流。最简单的做法就是把前面所有的东西取平均。看这个三角形：第一行看到 1 个 token，第四行看到 4 个，权重都一样。这只是乘一个下三角矩阵。",
+      "focus": "mask"
+    },
+    {
+      "en": "But equal weights are blind. A vowel should care about some characters more than others. So each token emits a query, 'what am I looking for', and a key, 'what do I contain'. Their dot product becomes the weight, and it depends on the data.",
+      "zh": "可是平均权重是盲目的。一个元音应该更在意某些字符。所以每个 token 发出一个查询（“我在找什么”）和一个键（“我有什么”）。它们的点积就是权重，而且由数据决定。",
+      "focus": "qk"
+    },
+    {
+      "en": "Now drag the temperature. If the scores are large, softmax snaps to a single token and the gradient dies. That is why we divide by the square root of the head size: a dot product of 64 unit-variance terms has variance 64, and dividing by 8 brings it back to 1.",
+      "zh": "现在拖动温度。分数一大，softmax 就会只盯住一个 token，梯度也随之消失。所以我们要除以头维度的平方根：64 项单位方差相乘再相加，方差是 64；除以 8，方差回到 1。",
+      "focus": "scale"
+    },
+    {
+      "en": "Mask the future with minus infinity before the softmax, not after. e to the minus infinity is exactly zero, so the row still sums to one over the past only. Forget the mask and the model cheats: its training loss looks wonderful, and it generates garbage.",
+      "zh": "在 softmax 之前把未来位置设成负无穷，而不是之后。e 的负无穷次方正好是 0，所以每一行只在过去的位置上加起来为 1。忘了掩码，模型就会作弊：训练损失漂亮得出奇，生成的却是乱码。",
+      "focus": "causal"
+    },
+    {
+      "en": "One head finds one kind of relation. Use six heads of 64 dimensions instead of one head of 384, at the same cost, and each can track something different: the previous letter, the start of the word, the speaker's name.",
+      "zh": "一个头只能找到一种关系。用 6 个 64 维的头代替 1 个 384 维的头，成本相同，每个头可以追踪不同的东西：前一个字母、单词的开头、说话人的名字。",
+      "focus": "heads"
+    },
+    {
+      "en": "Then stack the blocks: communicate, then compute, and always add back into the residual stream. The stream is a highway. Gradients flow straight down it, which is why you can stack six, twelve or ninety-six layers and still train.",
+      "zh": "然后把块叠起来：先交流，再计算，结果总是加回残差流。残差流是一条高速路，梯度沿着它直达底层，所以叠 6 层、12 层、96 层都还能训练。",
+      "focus": "block"
+    },
+    {
+      "en": "Finally, watch the loss curve. Train and validation should fall together. When validation turns up while train keeps falling, the model is memorising. When both go to NaN, your learning rate is too high. The curve is the conversation you have with the model.",
+      "zh": "最后看损失曲线。训练损失和验证损失应该一起下降。验证损失开始回升而训练损失还在降，说明模型在死记硬背。两者都变成 NaN，说明学习率太高。这条曲线就是你和模型之间的对话。",
+      "focus": "loss"
+    }
+  ],
+  "see": {
+    "en": "You give the model the first few hundred characters of a play and press generate. At step 0 it prints noise: `Kq;!vTzx&Hj`. After a few hundred training steps, spaces and line breaks show up where words would go. After a few thousand, it writes things that look like Shakespeare from across the room: character names in capitals, a colon, lines of roughly the right length, made-up words with plausible spelling.\n\nMeanwhile one number keeps moving: the loss. It starts at about **4.17**, falls quickly to about 2.5, sits there for a while, then drops again once attention starts working, toward 1.5 for a model of about ten million parameters.\n\nEverything on this page explains those three moments: why it starts at 4.17, why it stalls at 2.5, and what attention changes so the curve breaks through.",
+    "zh": "你把一部剧本的前几百个字符交给模型，按下生成。第 0 步它输出的是噪声：`Kq;!vTzx&Hj`。训练几百步之后，在单词该出现的地方开始出现空格和换行。几千步之后，它写出的东西远看就像莎士比亚：大写的人物名、一个冒号、长度差不多的台词，以及拼写看起来合理的生造词。\n\n与此同时有一个数字一直在变：损失。它从约 **4.17** 开始，很快降到 2.5 左右，在那里停一阵，等注意力开始起作用后又继续下降；对一个约一千万参数的模型来说，会降到 1.5 附近。\n\n这一页解释的就是这三个时刻：为什么从 4.17 开始，为什么卡在 2.5，以及注意力改变了什么，让曲线突破过去。"
+  },
+  "inside": {
+    "en": "**1. The objective, and why the first loss is ln(V).** A language model outputs, at every position, a score (logit) for each of the V tokens in its vocabulary. Softmax turns the scores into probabilities: `p_i = e^{z_i} / Σ_j e^{z_j}`. The loss is cross-entropy, the negative log probability of the true next token: `loss = −ln p_target`. An untrained model should know nothing, so every token gets probability 1/V, and the loss is `−ln(1/V) = ln V`. Tiny-shakespeare has 65 distinct characters, so `ln 65 = 4.174`.\n\nIf the logits start as small random numbers with standard deviation s instead of exactly zero, the expected loss is about `ln V + s²/2`. With weights drawn at std 0.02 and a 384-wide layer, `s = √(384 × 0.02²) ≈ 0.39`, giving about 4.25. PyTorch's default init gives `s ≈ 0.58` and about 4.34 (our calculation, checked by simulation). A first loss of 6 or 20 means your init is confidently wrong. The model wastes its first steps unlearning that confidence, and that is the first bug to look for.\n\n**2. The bigram baseline.** A bigram model is a V×V lookup table: row = current token, entries = logits for the next one. It needs no context, trains in seconds, and reaches about 2.5 on this data. That 2.5 is the ceiling for any model that sees one character at a time. To beat it, a position has to use what came earlier.\n\n**3. Averaging the past is a matrix multiply.** Say each of T=4 positions has a vector `x_t`, and you want position t to hold the average of `x_0..x_t`. Build a weight matrix and multiply:\n\n| | x0 | x1 | x2 | x3 |\n|---|---|---|---|---|\n| row 0 | 1 | 0 | 0 | 0 |\n| row 1 | 1/2 | 1/2 | 0 | 0 |\n| row 2 | 1/3 | 1/3 | 1/3 | 0 |\n| row 3 | 1/4 | 1/4 | 1/4 | 1/4 |\n\nYou get that matrix by starting from zeros, putting −∞ above the diagonal and taking a softmax of each row: e^0 = 1 for the visible entries and e^−∞ = 0 for the future, then normalise. That is exactly the causal mask. Self-attention keeps this shape and only changes where the numbers inside the triangle come from.\n\n**4. Self-attention: data-dependent weights.** Each position projects its vector three ways: query `q = xW_Q`, key `k = xW_K`, value `v = xW_V`. The affinity of position t for position s is `q_t · k_s`. Stack them all and you get `scores = QKᵀ`, a T×T table. Mask the future, take a softmax per row, and the output is `softmax(mask(QKᵀ/√d_k)) V`. Positions now decide for themselves whom to listen to.\n\n**5. Why divide by √d_k.** Suppose the parts of q and k are independent, with mean 0 and variance 1. Each product `q_i k_i` has variance `E[q_i²]E[k_i²] = 1`. A sum of d_k independent terms has variance d_k. So with `d_k = 64` the raw scores have standard deviation 8. Softmax of `[8, 0, 0, 0]` is `[0.999, 0.0003, 0.0003, 0.0003]`, almost one-hot. One-hot softmax has near-zero gradient everywhere, so learning stalls. Dividing by `√64 = 8` brings the variance back to 1, and softmax of `[1, 0, 0, 0]` is `[0.475, 0.175, 0.175, 0.175]`: still a preference, with gradients flowing. Temperature in sampling is the same knob: divide the logits by τ, and τ < 1 sharpens while τ > 1 flattens.\n\n**6. Multi-head, residual, norm, MLP.** h heads of size d/h run in parallel and are concatenated, then projected. The cost is the same as one big head, but you get h independent ways of attending. The block is `x = x + Attn(LN(x)); x = x + MLP(LN(x))`. The residual \"+\" means the gradient of the loss reaches every layer through an identity path, unchanged. Pre-norm (LayerNorm before each sub-layer) keeps each sub-layer's input at unit scale while the highway itself is left alone. The MLP (d → 4d → d) is where each token processes what attention gathered. Attention is communication; the MLP is computation.\n\n**7. Position.** Attention is a weighted sum, so it is the same whatever order the positions come in. Without position information, \"dog bites man\" and \"man bites dog\" look identical. A learned position embedding `P[t]` is added to the token embedding, so the vector carries both what and where.\n\n**8. Counting parameters** (our calculation, for V=65, d=384, 6 heads, 6 layers, context 256):\n\n| Part | Formula | Count |\n|---|---|---|\n| token embedding | V·d | 24,960 |\n| position embedding | T·d | 98,304 |\n| per block: Q,K,V (no bias) | 3d² | 442,368 |\n| per block: output projection | d²+d | 147,840 |\n| per block: MLP | (4d²+4d)+(4d²+d) | 1,181,568 |\n| per block: 2 LayerNorms | 4d | 1,536 |\n| 6 blocks | 6 × 1,773,312 | 10,639,872 |\n| final norm + head | 2d + (dV+V) | 25,793 |\n| **total** | | **10,788,929** |\n\nAlmost all of it (98.6%) sits in the blocks, and two thirds of each block is the MLP.\n\n**9. The training loop.** Sample B random windows of T+1 characters. The input is the first T, the target is the last T, so one window gives T supervised predictions. Forward, cross-entropy, backward, AdamW step. AdamW keeps a running mean and variance of each parameter's gradient, so each parameter gets its own step size. Weight decay is applied separately from that adaptive scaling, as the AdamW paper argues it should be. Every few hundred steps, estimate the loss on held-out text without dropout. Train loss below validation loss means memorisation, and dropout (randomly zeroing activations while training) is the cheap fix at this scale.\n\n**10. Sampling.** Generation feeds the model its own output: take the last position's logits, divide by temperature, optionally keep only the top-k, sample, append, repeat, cropping the context to the block size.",
+    "zh": "**1. 目标函数，以及为什么第一次的损失是 ln(V)。** 语言模型在每个位置为词表里的 V 个 token 各输出一个分数（logit）。softmax 把分数变成概率：`p_i = e^{z_i} / Σ_j e^{z_j}`。损失是交叉熵，也就是真实下一个 token 的负对数概率：`loss = −ln p_target`。未训练的模型应该一无所知，每个 token 的概率都是 1/V，损失就是 `−ln(1/V) = ln V`。tiny-shakespeare 有 65 个不同字符，所以 `ln 65 = 4.174`。\n\n如果 logit 一开始不是正好为 0，而是标准差为 s 的小随机数，期望损失约为 `ln V + s²/2`。权重按标准差 0.02 初始化、层宽 384 时，`s = √(384 × 0.02²) ≈ 0.39`，损失约 4.25；PyTorch 默认初始化下 `s ≈ 0.58`，约 4.34（本站计算，已用模拟验证）。如果第一次损失是 6 或 20，说明初始化“自信地错了”，模型要先花很多步去忘掉这份自信。这是第一个要查的 bug。\n\n**2. 二元模型基线。** 二元模型就是一张 V×V 的查找表：行是当前 token，表项是下一个 token 的 logit。它不需要上下文，几秒钟就能训练好，在这份数据上能到 2.5 左右。这个 2.5 是任何“一次只看一个字符”的模型的上限。要突破它，一个位置必须利用前面出现过的内容。\n\n**3. 对过去取平均就是一次矩阵乘法。** 设 T=4 个位置各有一个向量 `x_t`，你想让位置 t 保存 `x_0..x_t` 的平均值。构造一个权重矩阵，相乘即可：\n\n| | x0 | x1 | x2 | x3 |\n|---|---|---|---|---|\n| 第 0 行 | 1 | 0 | 0 | 0 |\n| 第 1 行 | 1/2 | 1/2 | 0 | 0 |\n| 第 2 行 | 1/3 | 1/3 | 1/3 | 0 |\n| 第 3 行 | 1/4 | 1/4 | 1/4 | 1/4 |\n\n得到这个矩阵的方法是：从全零开始，把对角线以上设为 −∞，再对每一行做 softmax。可见位置 e^0 = 1，未来位置 e^−∞ = 0，然后归一化。这正是因果掩码。自注意力保留这个形状，只改变三角形里的数字从哪里来。\n\n**4. 自注意力：由数据决定的权重。** 每个位置把自己的向量投影成三份：查询 `q = xW_Q`、键 `k = xW_K`、值 `v = xW_V`。位置 t 对位置 s 的亲和度是 `q_t · k_s`。全部叠起来就是 `scores = QKᵀ`，一张 T×T 的表。遮住未来、按行做 softmax，输出为 `softmax(mask(QKᵀ/√d_k)) V`。现在每个位置自己决定该听谁的。\n\n**5. 为什么要除以 √d_k。** 假设 q 和 k 的各分量相互独立、均值 0、方差 1。每个乘积 `q_i k_i` 的方差是 `E[q_i²]E[k_i²] = 1`；d_k 个独立项相加，方差为 d_k。所以 `d_k = 64` 时，原始分数的标准差是 8。对 `[8, 0, 0, 0]` 做 softmax 得到 `[0.999, 0.0003, 0.0003, 0.0003]`，几乎是 one-hot。one-hot 的 softmax 处处梯度接近 0，学习就停了。除以 `√64 = 8` 让方差回到 1，`[1, 0, 0, 0]` 的 softmax 是 `[0.475, 0.175, 0.175, 0.175]`：仍有偏好，梯度也能流动。采样时的温度是同一个旋钮：logit 除以 τ，τ < 1 变尖锐，τ > 1 变平缓。\n\n**6. 多头、残差、归一化、MLP。** h 个大小为 d/h 的头并行运行，拼接后再做投影。成本和一个大头相同，却有 h 种独立的关注方式。一个块是 `x = x + Attn(LN(x)); x = x + MLP(LN(x))`。残差的“+”意味着损失的梯度经由一条恒等路径原样到达每一层。Pre-norm（在每个子层之前做 LayerNorm）让每个子层的输入保持单位尺度，而“高速路”本身不受影响。MLP（d → 4d → d）是每个 token 消化注意力收集来的信息的地方。注意力负责交流，MLP 负责计算。\n\n**7. 位置。** 注意力是加权求和，位置的排列顺序无论怎么变，结果都一样。没有位置信息，“狗咬人”和“人咬狗”看起来完全相同。把学习得到的位置嵌入 `P[t]` 加到 token 嵌入上，向量就同时携带“是什么”和“在哪里”。\n\n**8. 参数计数**（本站计算，V=65，d=384，6 个头，6 层，上下文 256）：\n\n| 部分 | 公式 | 数量 |\n|---|---|---|\n| token 嵌入 | V·d | 24,960 |\n| 位置嵌入 | T·d | 98,304 |\n| 每块：Q、K、V（无偏置） | 3d² | 442,368 |\n| 每块：输出投影 | d²+d | 147,840 |\n| 每块：MLP | (4d²+4d)+(4d²+d) | 1,181,568 |\n| 每块：2 个 LayerNorm | 4d | 1,536 |\n| 6 个块 | 6 × 1,773,312 | 10,639,872 |\n| 最终归一化 + 输出头 | 2d + (dV+V) | 25,793 |\n| **合计** | | **10,788,929** |\n\n几乎全部参数（98.6%）都在块里，而每个块的三分之二是 MLP。\n\n**9. 训练循环。** 随机抽取 B 个长度为 T+1 的字符窗口：输入是前 T 个，目标是后 T 个，所以一个窗口提供 T 个有监督的预测。前向、交叉熵、反向、AdamW 更新。AdamW 为每个参数维护梯度的滑动均值和方差，所以每个参数都有自己的步长。权重衰减与这种自适应缩放分开施加，这正是 AdamW 论文的主张。每隔几百步，在留出文本上关闭 dropout 估计一次损失。训练损失低于验证损失意味着死记硬背；在这个规模上，dropout（训练时随机把激活置零）是最便宜的解法。\n\n**10. 采样。** 生成时把模型自己的输出喂回去：取最后一个位置的 logit，除以温度，可选只保留 top-k，采样，追加，重复，并把上下文裁剪到块大小。"
+  },
+  "why": {
+    "en": "Before 2017, the standard way to model sequences was the recurrent network: read token 1, update a hidden state, read token 2, update again. That has two structural problems. Information from far back has to survive many squashing updates, so long-range dependencies fade. And step t can't start until step t−1 has finished, so training can't use a GPU's parallelism across time.\n\nAttention replaces \"pass a summary forward\" with \"let every position look at every earlier position directly\". The path between any two tokens is one step long, whatever the distance. Training is parallel across positions too: one matrix multiply computes all T×T affinities at once, and the mask keeps it honest. The cost is quadratic in context length, and that cost still shapes how context windows are built today.\n\nThe other pieces each fix a specific failure that appears when you stack this deeply:\n- **The √d_k scale** stops softmax saturation, which grows with head size. Derived above; it is not a tuned constant.\n- **Residual connections** give gradients an identity path, so a 96-layer stack trains like a shallow one at first and adds depth gradually. Without them, deep networks are notoriously hard to optimise.\n- **LayerNorm** keeps activations at a stable scale per token. Unlike batch norm, it doesn't depend on other examples in the batch, which matters for variable-length text and for generating one token at a time. The pre-norm variant used in GPT-2 onwards is more stable than the original post-norm when you go deep.\n- **Multiple heads** exist because one softmax can only express one weighting per position. Different relations, like the previous character, the start of the word or a matching quote mark, compete for one distribution unless you give them separate heads.\n- **The 4× MLP** adds per-token computation and most of the parameters. The original paper used d_ff = 2048 for d = 512, and the ratio stuck.\n\nEach of these was found by hitting a wall and removing it. That is also why building it yourself one piece at a time is the fastest way to understand it.",
+    "zh": "2017 年之前，处理序列的标准做法是循环神经网络：读第 1 个 token，更新隐藏状态，读第 2 个，再更新。这有两个结构性问题。来自很远处的信息要熬过很多次挤压式的更新，长距离依赖会逐渐消失。而且第 t 步必须等第 t−1 步算完才能开始，训练无法在时间维度上利用 GPU 的并行能力。\n\n注意力把“把摘要往前传”换成了“让每个位置直接看所有更早的位置”。任意两个 token 之间的路径都只有一步，与距离无关。训练也能在所有位置上并行：一次矩阵乘法同时算出全部 T×T 的亲和度，掩码保证它不作弊。代价是计算量随上下文长度呈平方增长，这个代价至今仍在影响上下文窗口的设计。\n\n其余各个部件，各自修复了深度堆叠时出现的一个具体故障：\n- **√d_k 缩放**防止 softmax 饱和，而饱和程度随头的维度增长。上文已推导；它不是调出来的常数。\n- **残差连接**给梯度一条恒等路径，所以 96 层的网络一开始训练起来像浅层网络，再逐渐用上深度。没有它，深层网络出了名地难以优化。\n- **LayerNorm** 让每个 token 的激活保持稳定的尺度。它不像 batch norm 那样依赖批次中的其他样本，这对变长文本和逐个 token 生成都很重要。从 GPT-2 开始采用的 pre-norm 变体，在网络很深时比原始的 post-norm 更稳定。\n- **多头**之所以存在，是因为一次 softmax 对每个位置只能表达一种权重分布。前一个字符、单词开头、配对的引号，这些不同的关系如果不分到不同的头，就要争抢同一个分布。\n- **4 倍宽的 MLP** 提供逐 token 的计算，并占据了大部分参数。原始论文中 d = 512 时 d_ff = 2048，这个比例一直沿用下来。\n\n每一个部件都是在撞墙之后拆掉那堵墙才找到的。这也是为什么一次加一块、亲手搭一遍，是理解它最快的方法。"
+  },
+  "rule": {
+    "en": "Know what the loss should be before you train: ln(V) at step zero, the bigram floor next, then train and validation falling together. Any deviation from that script is a bug report, and the cheapest one you will ever get.",
+    "zh": "训练之前就要知道损失应该是多少：第 0 步是 ln(V)，接着是二元模型的下限，然后训练损失和验证损失一起下降。任何偏离这个剧本的情况都是一份 bug 报告，而且是你能拿到的最便宜的一份。"
+  },
+  "trap": {
+    "en": "The trap is a model that trains beautifully and is broken. Three versions show up again and again:\n\n- **The missing mask.** Forget `masked_fill`, or apply it after the softmax, and each position can see the answer it is meant to predict. Training loss drops far below anything plausible (well under 1.0 on characters within a few hundred steps), validation looks good too because it has the same leak, and generation, which really can't see the future, produces garbage. Test for it directly: change a future token and assert that earlier logits don't move.\n- **Loss stuck at ln(V).** The loss sits at 4.17 and never moves. Usually the gradient isn't reaching the parameters: a `.detach()` in the wrong place, targets not shifted by one, the optimizer built over the wrong parameters, or a learning rate of zero.\n- **NaN after a good start.** The loss falls, then jumps to NaN. The learning rate is too high for this depth or batch size, or there is no warmup, or an attention row was entirely masked (−∞ everywhere gives 0/0). Lower the learning rate by 3× first, then look for anything else.\n\nWhat they share: the curve told you, and you read it as good news or bad luck.",
+    "zh": "陷阱是一个训练得很漂亮、实际却是坏的模型。有三种情况反复出现：\n\n- **漏掉掩码。** 忘了 `masked_fill`，或者把它放在 softmax 之后，每个位置就能看到它本该预测的答案。训练损失会降到任何合理水平以下（字符级别几百步内就远低于 1.0），验证集因为有同样的泄漏也很好看，而真正看不到未来的生成过程会输出乱码。要直接测试它：改动一个未来的 token，断言前面位置的 logit 不变。\n- **损失卡在 ln(V)。** 损失停在 4.17，一动不动。通常是梯度没有到达参数：`.detach()` 放错了地方、目标没有错开一位、优化器建在了错误的参数上，或者学习率是 0。\n- **开局良好之后出现 NaN。** 损失先下降，然后突然变成 NaN。学习率对这个深度或批大小来说太高，或者没有预热，或者某一行注意力被整个遮住（全是 −∞ 会得到 0/0）。先把学习率降到三分之一，再查别的原因。\n\n它们的共同点是：曲线早就告诉你了，而你把它当成了好消息或运气不好。"
+  },
+  "analogy": {
+    "en": "A transformer block is like a meeting followed by desk work. In the meeting (attention), each person states what they need (query), wears a badge saying what they know (key), and when called on hands over their notes (value). Everyone leaves holding a weighted mix of the notes most relevant to them. Then each goes back to their desk (the MLP) and works through what they collected on their own. Their working file (the residual stream) is only ever added to, never replaced, so nothing from earlier meetings gets lost. Stack six rounds and the understanding gets deeper with each one.",
+    "zh": "一个 transformer 块就像一场会议，接着是各自伏案工作。开会时（注意力），每个人说出自己需要什么（查询），胸前挂着写明自己知道什么的胸牌（键），被点到时交出自己的笔记（值）。离开会议时，每个人手里拿着与自己最相关的那些笔记的加权组合。然后各自回到座位上（MLP），独立消化收集到的东西。每个人的工作档案（残差流）只会被追加，从不会被替换，所以前几场会议的成果不会丢失。连开六轮，理解一轮比一轮深。"
+  },
+  "analogyBreaks": {
+    "en": "In a real meeting, people can hear later speakers and come back to earlier points. With the causal mask, a person can only listen to those who sat down before them. And \"people\" are not words but positions in a vector stream, mixing meaning, position and partial computation in one 384-number list that no human reading would split up the same way.",
+    "zh": "在真实的会议里，人可以听到后来发言的人，也可以回头讨论之前的话题。有了因果掩码，每个人只能听比自己先入座的人说话。而且这里的“人”不是词，而是向量流中的位置：意义、位置和计算到一半的中间结果混在一个 384 个数字的列表里，人类阅读时绝不会这样切分。"
+  },
+  "experts": {
+    "en": "**Build the smallest working thing, then add one idea at a time and watch the loss move.** This is the spine of Karpathy's public \"Let's build GPT\" lecture and the nanoGPT repo: first a bigram model, then averaging the past, then a single head, then multiple heads, then the MLP, residuals, LayerNorm and dropout. Each addition has to earn its place on the validation loss. The method is a habit of mind as much as teaching order. If you change five things and the loss gets worse, you have learned nothing. If you change one, you have learned something.\n\n**Predict the number before you run it.** Experienced practitioners know the expected starting loss (ln V), the rough floor of simpler baselines, and roughly what loss a given model size should reach on a dataset. They treat the first loss print as a test. Karpathy's widely shared advice on training neural networks is in the same spirit: overfit a single batch first, get a baseline, and verify the loss at initialization before any real training.\n\n**Keep it hackable.** nanoGPT is deliberately a few hundred readable lines, not a framework. The reasoning: at the research frontier you need to change things, and every layer of abstraction you can't see through is a place a bug can hide. Production code later trades some of this for speed (fused kernels, flash attention, mixed precision). Write the plain version first so you know what the fast version must match.\n\n**The original paper's reasoning was about paths and parallelism.** Vaswani et al. argued for attention in terms of three measurable things: computation per layer, how much can run in parallel, and the maximum path length between positions. Self-attention gives a constant path length and full parallelism, at quadratic cost in sequence length. That trade-off framing, not \"attention is magic\", is the useful mental model when you reason about long context, sparse attention or recurrent comebacks.\n\n**Read the loss curve like a dashboard.** Practitioners read it in parts:\n- The first few hundred steps should drop fast. If they don't, suspect the learning rate or init.\n- A plateau followed by a sudden drop often means the model has found a new mechanism. In attention models, a well-known example is heads that learn to copy patterns from earlier in the context.\n- A gap opening between train and validation is overfitting.\n- Spikes that recover are usually bad batches or an aggressive learning rate. Spikes that don't recover need intervention.\n- Smooth noise is fine. Look at trends over hundreds of steps, not single prints.",
+    "zh": "**先做出能跑的最小版本，然后一次只加一个想法，盯着损失的变化。** 这是 Karpathy 公开课 “Let's build GPT” 和 nanoGPT 仓库的主线：先是二元模型，然后是对过去取平均，然后是单头、多头，再是 MLP、残差、LayerNorm、dropout。每加一样东西，都必须在验证损失上证明它的价值。这既是一种教学顺序，也是一种思维习惯：一次改五处，损失变差了，你什么也没学到；一次只改一处，你就学到了东西。\n\n**运行之前先预测数字。** 有经验的人知道预期的起始损失（ln V）、更简单基线的大致下限，以及某个规模的模型在某个数据集上大概能达到多少损失。他们把第一次打印出来的损失当作一次测试。Karpathy 广为流传的神经网络训练建议也是同样的思路：先让模型在单个批次上过拟合，建立基线，在真正训练之前先核对初始化时的损失。\n\n**保持代码可以随手改。** nanoGPT 刻意保持为几百行可读的代码，而不是一个框架。理由是：在研究前沿你需要不断改动，每一层你看不透的抽象都是 bug 可能藏身的地方。生产代码后来会为了速度牺牲一些可读性（融合算子、flash attention、混合精度）。先写朴素版本，你才知道快速版本必须和什么对齐。\n\n**原始论文的推理围绕路径长度和并行度。** Vaswani 等人论证注意力时用的是三个可衡量的量：每层的计算量、能并行执行的程度，以及位置之间的最长路径。自注意力的路径长度是常数，可以完全并行，代价是计算量随序列长度呈平方增长。当你思考长上下文、稀疏注意力或循环结构的回归时，有用的心智模型正是这种权衡框架，而不是“注意力很神奇”。\n\n**像看仪表盘一样读损失曲线。** 从业者会分段解读：\n- 前几百步应该下降得很快；如果没有，先怀疑学习率或初始化。\n- 平台期之后突然下降，往往意味着模型找到了一种新机制。在注意力模型中，一个著名的例子是学会从上下文前文复制模式的头。\n- 训练和验证之间拉开差距就是过拟合。\n- 能恢复的尖峰通常是坏批次或过于激进的学习率；不能恢复的尖峰需要干预。\n- 平滑的噪声没问题。看几百步的趋势，而不是单次打印。"
+  },
+  "code": {
+    "file": "gpt.py",
+    "lang": "py",
+    "lines": [
+      {
+        "c": "import torch, torch.nn as nn, torch.nn.functional as F",
+        "n": {
+          "en": "Three imports: tensors, layers, and loss and softmax as plain functions.",
+          "zh": "三个导入：张量、层，以及作为普通函数的损失和 softmax。"
+        }
+      },
+      {
+        "c": ""
+      },
+      {
+        "c": "class Head(nn.Module):",
+        "n": {
+          "en": "One head of causal self-attention. Each token asks a question and the earlier tokens answer.",
+          "zh": "一个因果自注意力头。每个 token 提出问题，前面的 token 来回答。"
+        }
+      },
+      {
+        "c": "    def __init__(self, n_embd, head_size, block_size, dropout):"
+      },
+      {
+        "c": "        super().__init__()"
+      },
+      {
+        "c": "        self.query = nn.Linear(n_embd, head_size, bias=False)",
+        "n": {
+          "en": "Query: what this token is looking for.",
+          "zh": "查询（query）：这个 token 在找什么。"
+        }
+      },
+      {
+        "c": "        self.key = nn.Linear(n_embd, head_size, bias=False)",
+        "n": {
+          "en": "Key: what this token offers. A query and a key match when their dot product is large.",
+          "zh": "键（key）：这个 token 能提供什么。查询和键的点积大，就是匹配。"
+        }
+      },
+      {
+        "c": "        self.value = nn.Linear(n_embd, head_size, bias=False)",
+        "n": {
+          "en": "Value: what this token passes on once it is chosen. Keeping it separate from the key lets 'how I am found' differ from 'what I say'.",
+          "zh": "值（value）：被选中后真正传递的内容。把它和键分开，“我怎么被找到”和“我说什么”就可以不同。"
+        }
+      },
+      {
+        "c": "        self.register_buffer(\"mask\", torch.tril(torch.ones(block_size, block_size)))",
+        "n": {
+          "en": "Lower-triangular ones: row t may see columns 0..t. A buffer moves with the model to the GPU but is never trained.",
+          "zh": "下三角全 1 矩阵：第 t 行只能看第 0 到 t 列。buffer 会随模型移到 GPU，但不参与训练。"
+        }
+      },
+      {
+        "c": "        self.drop = nn.Dropout(dropout)"
+      },
+      {
+        "c": "    def forward(self, x):"
+      },
+      {
+        "c": "        B, T, C = x.shape",
+        "n": {
+          "en": "Batch, time (context length), channels (embedding size).",
+          "zh": "批大小、时间步（上下文长度）、通道数（嵌入维度）。"
+        }
+      },
+      {
+        "c": "        q, k, v = self.query(x), self.key(x), self.value(x)",
+        "n": {
+          "en": "Every position emits its own q, k and v at once. Nothing has communicated yet.",
+          "zh": "每个位置同时产生自己的 q、k、v。此时还没有任何信息交流。"
+        }
+      },
+      {
+        "c": "        att = q @ k.transpose(-2, -1) * k.shape[-1] ** -0.5",
+        "n": {
+          "en": "(B,T,hs) @ (B,hs,T) gives a (B,T,T) table of affinities. Scaling by 1/sqrt(head_size) keeps their variance near 1, so softmax doesn't saturate.",
+          "zh": "(B,T,hs) @ (B,hs,T) 得到 (B,T,T) 的亲和度表。乘以 1/sqrt(head_size) 让方差保持在 1 左右，softmax 才不会饱和。"
+        }
+      },
+      {
+        "c": "        att = att.masked_fill(self.mask[:T, :T] == 0, float(\"-inf\"))",
+        "n": {
+          "en": "The future becomes -inf. After softmax, e^-inf = 0, so a token cannot peek ahead. This line is what makes it a decoder.",
+          "zh": "未来位置被设成 -inf。softmax 之后 e^-inf = 0，所以 token 无法偷看后面。正是这一行让它成为解码器。"
+        }
+      },
+      {
+        "c": "        att = self.drop(F.softmax(att, dim=-1))",
+        "n": {
+          "en": "Each row now sums to 1: a weighted average over the visible past.",
+          "zh": "现在每一行之和为 1：对可见的过去做加权平均。"
+        }
+      },
+      {
+        "c": "        return att @ v",
+        "n": {
+          "en": "(B,T,T) @ (B,T,hs): each position collects the values it chose to attend to.",
+          "zh": "(B,T,T) @ (B,T,hs)：每个位置收集它选择关注的那些值。"
+        }
+      },
+      {
+        "c": ""
+      },
+      {
+        "c": "class MultiHead(nn.Module):",
+        "n": {
+          "en": "Several small heads in parallel, each free to look for a different relation.",
+          "zh": "多个小头并行，每个头都可以去找不同的关系。"
+        }
+      },
+      {
+        "c": "    def __init__(self, n_embd, n_head, block_size, dropout):"
+      },
+      {
+        "c": "        super().__init__()"
+      },
+      {
+        "c": "        hs = n_embd // n_head",
+        "n": {
+          "en": "6 heads of 64 cost the same as one head of 384, but can attend to 6 things at once.",
+          "zh": "6 个 64 维的头和 1 个 384 维的头参数量相同，但能同时关注 6 件事。"
+        }
+      },
+      {
+        "c": "        self.heads = nn.ModuleList([Head(n_embd, hs, block_size, dropout) for _ in range(n_head)])"
+      },
+      {
+        "c": "        self.proj = nn.Linear(n_embd, n_embd)",
+        "n": {
+          "en": "Mixes the heads' outputs back into the residual stream.",
+          "zh": "把各个头的输出混合，写回残差流。"
+        }
+      },
+      {
+        "c": "        self.drop = nn.Dropout(dropout)"
+      },
+      {
+        "c": "    def forward(self, x):"
+      },
+      {
+        "c": "        return self.drop(self.proj(torch.cat([h(x) for h in self.heads], dim=-1)))"
+      },
+      {
+        "c": ""
+      },
+      {
+        "c": "class Block(nn.Module):",
+        "n": {
+          "en": "Communicate (attention), then compute (MLP). Both add to the stream instead of replacing it.",
+          "zh": "先交流（注意力），再计算（MLP）。两者都是往残差流里加东西，而不是替换它。"
+        }
+      },
+      {
+        "c": "    def __init__(self, n_embd, n_head, block_size, dropout):"
+      },
+      {
+        "c": "        super().__init__()"
+      },
+      {
+        "c": "        self.ln1, self.ln2 = nn.LayerNorm(n_embd), nn.LayerNorm(n_embd)"
+      },
+      {
+        "c": "        self.attn = MultiHead(n_embd, n_head, block_size, dropout)"
+      },
+      {
+        "c": "        self.mlp = nn.Sequential(nn.Linear(n_embd, 4 * n_embd), nn.GELU(),",
+        "n": {
+          "en": "4x wider in the middle: each token thinks on its own about what it just gathered.",
+          "zh": "中间层宽 4 倍：每个 token 独自消化刚收集到的信息。"
+        }
+      },
+      {
+        "c": "                                 nn.Linear(4 * n_embd, n_embd), nn.Dropout(dropout))"
+      },
+      {
+        "c": "    def forward(self, x):"
+      },
+      {
+        "c": "        x = x + self.attn(self.ln1(x))",
+        "n": {
+          "en": "Pre-norm residual: normalise a copy, compute, add back. The un-normalised highway carries gradients straight to early layers.",
+          "zh": "Pre-norm 残差：对副本做归一化、计算、再加回去。未归一化的这条“高速路”把梯度直接送到前面的层。"
+        }
+      },
+      {
+        "c": "        x = x + self.mlp(self.ln2(x))"
+      },
+      {
+        "c": "        return x"
+      },
+      {
+        "c": ""
+      },
+      {
+        "c": "class GPT(nn.Module):"
+      },
+      {
+        "c": "    def __init__(self, vocab, n_embd=384, n_head=6, n_layer=6, block_size=256, dropout=0.2):",
+        "n": {
+          "en": "This default is about 10.79M parameters for a 65-character vocabulary (our calculation, below).",
+          "zh": "这组默认值在 65 个字符的词表上约为 1079 万个参数（本站计算，见下文）。"
+        }
+      },
+      {
+        "c": "        super().__init__()"
+      },
+      {
+        "c": "        self.tok = nn.Embedding(vocab, n_embd)",
+        "n": {
+          "en": "What each token is.",
+          "zh": "每个 token 是什么。"
+        }
+      },
+      {
+        "c": "        self.pos = nn.Embedding(block_size, n_embd)",
+        "n": {
+          "en": "Where it is. Attention alone can't tell order, so position has to be added in.",
+          "zh": "它在哪里。注意力本身分辨不出顺序，所以必须把位置加进去。"
+        }
+      },
+      {
+        "c": "        self.blocks = nn.Sequential(*[Block(n_embd, n_head, block_size, dropout) for _ in range(n_layer)])"
+      },
+      {
+        "c": "        self.ln_f = nn.LayerNorm(n_embd)"
+      },
+      {
+        "c": "        self.head = nn.Linear(n_embd, vocab)",
+        "n": {
+          "en": "From the stream back to one score (logit) per vocabulary entry.",
+          "zh": "从残差流回到词表中每一项各一个分数（logit）。"
+        }
+      },
+      {
+        "c": "        self.apply(self._init)"
+      },
+      {
+        "c": "    def _init(self, m):",
+        "n": {
+          "en": "Small weights, so the starting logits are near zero and the first loss is close to ln(vocab).",
+          "zh": "权重很小，起始 logit 接近 0，第一次的损失接近 ln(词表大小)。"
+        }
+      },
+      {
+        "c": "        if isinstance(m, (nn.Linear, nn.Embedding)):"
+      },
+      {
+        "c": "            nn.init.normal_(m.weight, std=0.02)"
+      },
+      {
+        "c": "        if isinstance(m, nn.Linear) and m.bias is not None:"
+      },
+      {
+        "c": "            nn.init.zeros_(m.bias)"
+      },
+      {
+        "c": "    def forward(self, idx, targets=None):"
+      },
+      {
+        "c": "        B, T = idx.shape"
+      },
+      {
+        "c": "        x = self.tok(idx) + self.pos(torch.arange(T, device=idx.device))",
+        "n": {
+          "en": "Add, don't concatenate: identity and position share the same space.",
+          "zh": "相加而不是拼接：身份和位置共用同一个空间。"
+        }
+      },
+      {
+        "c": "        logits = self.head(self.ln_f(self.blocks(x)))"
+      },
+      {
+        "c": "        if targets is None:"
+      },
+      {
+        "c": "            return logits, None"
+      },
+      {
+        "c": "        return logits, F.cross_entropy(logits.view(B * T, -1), targets.view(B * T))",
+        "n": {
+          "en": "Every position is a training example: one window of T tokens gives T predictions.",
+          "zh": "每个位置都是一个训练样本：一个 T 个 token 的窗口能给出 T 个预测。"
+        }
+      },
+      {
+        "c": ""
+      },
+      {
+        "c": "def train_step(model, opt, data, block_size, batch_size):"
+      },
+      {
+        "c": "    ix = torch.randint(len(data) - block_size - 1, (batch_size,))",
+        "n": {
+          "en": "Random windows from the text, so each batch is a fresh sample.",
+          "zh": "从文本中随机取窗口，每个批次都是新的样本。"
+        }
+      },
+      {
+        "c": "    x = torch.stack([data[i:i + block_size] for i in ix])"
+      },
+      {
+        "c": "    y = torch.stack([data[i + 1:i + block_size + 1] for i in ix])",
+        "n": {
+          "en": "Targets are the inputs shifted left by one: the next character at every position.",
+          "zh": "目标就是输入左移一位：每个位置的下一个字符。"
+        }
+      },
+      {
+        "c": "    _, loss = model(x, y)"
+      },
+      {
+        "c": "    opt.zero_grad(set_to_none=True)",
+        "n": {
+          "en": "Gradients accumulate in PyTorch. Forget this and every step adds to the last.",
+          "zh": "PyTorch 的梯度会累加。忘了这一行，每一步都会叠加到上一步上。"
+        }
+      },
+      {
+        "c": "    loss.backward()"
+      },
+      {
+        "c": "    opt.step()",
+        "n": {
+          "en": "AdamW: torch.optim.AdamW(model.parameters(), lr=3e-4).",
+          "zh": "AdamW 优化器：torch.optim.AdamW(model.parameters(), lr=3e-4)。"
+        }
+      },
+      {
+        "c": "    return loss.item()"
+      }
+    ]
+  },
+  "apply": {
+    "en": "**Rebuild it yourself.** Use one file, character-level tiny-shakespeare (about 1.1M characters, 65 distinct), and plain PyTorch. Split the text 90/10 into train and validation.\n\n1. **Data.** Map characters to integers, keep the whole text as one `torch.long` tensor, and write `get_batch(split)` returning `x, y` with `y = x` shifted by one.\n2. **Bigram first.** Train it to its floor near 2.5 so you have a baseline to beat.\n3. **Add the pieces in order:** a single head, multiple heads, the MLP, residual + pre-norm, position embeddings, dropout. Log validation loss after each addition and keep a short table of what each one bought.\n4. **Write these three tests before you trust any curve** (pytest, about 30 lines in total):\n   - **Initial loss:** with the 0.02-std init, the loss on a random batch before any step is within 0.1 of `ln(65) = 4.174`.\n   - **Causality:** in `model.eval()` (no dropout), run a sequence, then change the token at position t+1 and run again. Assert that the logits at positions 0..t are unchanged (`torch.allclose`). This is the test that catches the missing mask.\n   - **Capacity:** with dropout 0, train on a single fixed batch. The loss must fall below 0.1 within a few hundred steps. If a model can't memorise one batch, something is wrong with the model or the optimizer, not the data.\n5. **Acceptance:** validation loss below 2.0. That is this site's target, not a published benchmark. Our estimate: a model with d=128, 4 heads, 4 layers and context 64 (816,705 parameters, our calculation), batch 32, AdamW at 1e-3, should cross it within about 5,000 steps, which is minutes on a laptop GPU and tens of minutes on a CPU. The 10.8M configuration above goes well below that. Karpathy's run of it reported about 1.5 (unverified here).\n6. **Sample.** Generate 500 characters at temperature 0.8 and 1.2 and compare.\n\nChecks decide, claims don't: the lesson is done when the three tests pass and the validation number is in your log, not when the output looks Shakespearean.\n\n**Carry it into your own work.** The same three tests apply to any sequence model you build or fine-tune for audit or budget text: a known starting loss, a leak test on whatever must stay hidden (future rows, the label column), and a single-batch overfit.",
+    "zh": "**亲手重建一遍。** 用一个文件、字符级的 tiny-shakespeare（约 110 万字符，65 个不同字符）和纯 PyTorch。把文本按 90/10 切分为训练集和验证集。\n\n1. **数据。** 把字符映射为整数，把整段文本存成一个 `torch.long` 张量，写一个 `get_batch(split)`，返回 `x, y`，其中 `y` 是 `x` 错开一位。\n2. **先做二元模型。** 把它训练到 2.5 附近的下限，这样你就有了一个要超越的基线。\n3. **按顺序加部件：** 单头、多头、MLP、残差 + pre-norm、位置嵌入、dropout。每加一样记录一次验证损失，并保留一张简短的表，写明每样东西带来了多少改进。\n4. **在相信任何曲线之前，先写好这三个测试**（pytest，总共约 30 行）：\n   - **初始损失：** 用标准差 0.02 的初始化，在任何更新之前，随机批次上的损失与 `ln(65) = 4.174` 相差不超过 0.1。\n   - **因果性：** 在 `model.eval()` 下（关闭 dropout）跑一个序列，然后改动位置 t+1 的 token 再跑一次，断言位置 0..t 的 logit 不变（`torch.allclose`）。能抓住漏掉掩码的就是这个测试。\n   - **容量：** 关闭 dropout，在同一个固定批次上训练，几百步内损失必须降到 0.1 以下。如果模型连一个批次都记不住，问题出在模型或优化器，而不是数据。\n5. **验收标准：** 验证损失低于 2.0。这是本站设定的目标，不是公开的基准。我们的估计：d=128、4 个头、4 层、上下文 64 的模型（816,705 个参数，本站计算），批大小 32，AdamW 学习率 1e-3，大约 5,000 步内就能越过这条线：在笔记本 GPU 上要几分钟，在 CPU 上要几十分钟。上面 1080 万参数的配置会远低于这条线；Karpathy 的运行报告约为 1.5（此处未核实）。\n6. **采样。** 分别以温度 0.8 和 1.2 生成 500 个字符，比较两者。\n\n检查说了算，声称不算：三个测试通过、验证损失的数字写进了日志，这一课才算完成，而不是输出看起来像莎士比亚就算完成。\n\n**把它带到你自己的工作中。** 你为审计或预算文本构建或微调任何序列模型时，同样适用这三个测试：已知的起始损失、对任何必须保持隐藏的东西（未来的行、标签列）做泄漏测试，以及单批次过拟合。"
+  },
+  "check": [
+    {
+      "q": {
+        "en": "Your freshly initialised character model prints a first loss of 9.3 on a 65-character vocabulary. What does that tell you, and what do you fix?",
+        "zh": "你新初始化的字符级模型在 65 个字符的词表上第一次打印出的损失是 9.3。这说明了什么？你要修什么？"
+      },
+      "a": {
+        "en": "Uniform guessing gives ln(65) ≈ 4.17, and small random logits add only about s²/2 on top. 9.3 means the logits are large and confidently wrong. The init scale is too big, often an output layer with default or large weights. Shrink the output layer's init (std 0.02, or zero it) so the model starts out unsure, not wrong.",
+        "zh": "均匀猜测得到 ln(65) ≈ 4.17，小的随机 logit 只会在此基础上增加约 s²/2。9.3 说明 logit 很大，而且自信地错了：初始化尺度太大，常见原因是输出层用了默认或偏大的权重。把输出层的初始化调小（标准差 0.02，或直接置零），让模型一开始是“不确定”，而不是“错误”。"
+      }
+    },
+    {
+      "q": {
+        "en": "With head size 256 instead of 64 and no scaling, what happens to the attention weights at initialisation, and why does training slow down?",
+        "zh": "如果头的维度是 256 而不是 64，并且不做缩放，初始化时注意力权重会怎样？为什么训练会变慢？"
+      },
+      "a": {
+        "en": "The raw dot products have variance 256, so a standard deviation of 16. Softmax over scores that far apart is nearly one-hot. Each position attends to one essentially random token, and the softmax gradient is near zero away from that token, so the query and key weights barely learn. Dividing by √256 = 16 restores unit variance.",
+        "zh": "原始点积的方差是 256，标准差为 16。分数相差这么大，softmax 几乎是 one-hot：每个位置只关注一个基本随机的 token，而且除了那个 token 之外 softmax 的梯度接近 0，所以查询和键的权重几乎学不动。除以 √256 = 16 就能恢复单位方差。"
+      }
+    },
+    {
+      "q": {
+        "en": "Training loss reaches 0.4 after 300 steps on character-level Shakespeare, validation shows the same, but samples are gibberish. What is the most likely bug, and what test proves it?",
+        "zh": "在字符级莎士比亚数据上训练 300 步后，训练损失达到 0.4，验证集也一样，但采样结果是乱码。最可能的 bug 是什么？用什么测试来证明？"
+      },
+      "a": {
+        "en": "A causal leak: the mask is missing, applied after the softmax, or the targets overlap the inputs, so each position can see its own answer. Validation shares the leak, so it looks fine too. Prove it by changing token t+1 in eval mode and asserting that the logits at positions ≤ t don't change.",
+        "zh": "因果泄漏：掩码漏掉了、放在了 softmax 之后，或者目标和输入有重叠，于是每个位置都能看到自己的答案。验证集有同样的泄漏，所以看起来也正常。证明方法：在 eval 模式下改动 t+1 位置的 token，断言位置 ≤ t 的 logit 不变。"
+      }
+    },
+    {
+      "q": {
+        "en": "Where are most of the 10.8M parameters in the default model, and what does that suggest about where capacity lives?",
+        "zh": "默认模型的 1080 万参数大部分在哪里？这说明模型的容量主要在哪里？"
+      },
+      "a": {
+        "en": "About 98.6% are in the six blocks, and two thirds of each block is the MLP (1,181,568 of 1,773,312, our calculation). Attention moves information between positions with relatively few parameters. The per-token MLPs hold most of the learned transformations, which is one reason later interpretability work looks for stored associations in MLP layers.",
+        "zh": "约 98.6% 在六个块里，而每个块的三分之二是 MLP（1,773,312 中的 1,181,568，本站计算）。注意力用相对较少的参数在位置之间搬运信息，逐 token 的 MLP 承载了大部分学到的变换，这也是后来的可解释性研究会到 MLP 层里去找存储的关联的原因之一。"
+      }
+    },
+    {
+      "q": {
+        "en": "Validation loss starts rising at step 3,000 while training loss keeps falling. Name three things you could change, and which you would try first at this scale.",
+        "zh": "第 3,000 步时验证损失开始上升，而训练损失还在下降。说出三件你可以改的事，以及在这个规模上你会先试哪一件。"
+      },
+      "a": {
+        "en": "The model is memorising. Options: raise dropout, add weight decay, use a smaller model, add data, or stop early at the best validation checkpoint. On a 1.1M-character dataset, the cheap first moves are dropout around 0.2 and keeping the best-validation checkpoint. More data is the real fix when you can get it.",
+        "zh": "模型在死记硬背。可选做法：提高 dropout、加权重衰减、用更小的模型、增加数据，或者在验证损失最好的检查点提前停止。在 110 万字符的数据集上，最便宜的第一步是把 dropout 设到 0.2 左右，并保留验证集最佳的检查点。条件允许时，增加数据才是真正的解法。"
+      }
+    }
+  ],
+  "sources": [
+    {
+      "t": "Karpathy, \"Let's build GPT: from scratch, in code, spelled out\" (2023)",
+      "u": "https://www.youtube.com/watch?v=kCc8FmEb1nY",
+      "k": "post"
+    },
+    {
+      "t": "karpathy/nanoGPT (MIT)",
+      "u": "https://github.com/karpathy/nanoGPT",
+      "k": "docs"
+    },
+    {
+      "t": "Vaswani et al., \"Attention Is All You Need\" (2017)",
+      "u": "https://arxiv.org/abs/1706.03762",
+      "k": "paper"
+    },
+    {
+      "t": "Ba, Kiros, Hinton, \"Layer Normalization\" (2016)",
+      "u": "https://arxiv.org/abs/1607.06450",
+      "k": "paper"
+    },
+    {
+      "t": "Loshchilov & Hutter, \"Decoupled Weight Decay Regularization\" (AdamW, 2017)",
+      "u": "https://arxiv.org/abs/1711.05101",
+      "k": "paper"
+    }
+  ],
+  "related": [
+    "f1-micrograd"
+  ]
+}

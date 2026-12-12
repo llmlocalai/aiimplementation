@@ -1,0 +1,329 @@
+{
+  "id": "apply-it",
+  "order": 8,
+  "title": {
+    "en": "Apply it: point the loop at your own setup",
+    "zh": "落地：把这个循环用到你自己的环境上"
+  },
+  "hook": {
+    "en": "Self-improvement is not a feature you turn on. It is the loop pointed at your own machine: find what went wrong, change one thing that shapes every future session, check that it worked, write it down.",
+    "zh": "自我改进不是一个打开就行的功能，而是把这个循环对准你自己的机器：找出哪里出了问题，改一件会影响以后每一次会话的事，检查它是否奏效，再把它记下来。"
+  },
+  "readMinutes": 15,
+  "lastChecked": "2026-12-12",
+  "numbers": [
+    {
+      "value": "6 of 72",
+      "label": {
+        "en": "folders in ~/git that have a CLAUDE.md; palantirtutuor, brainbank, ccdvp-quest and this repo start every session cold",
+        "zh": "~/git 下有 CLAUDE.md 的文件夹数；palantirtutuor、brainbank、ccdvp-quest 和本仓库的每次会话都是从零开始"
+      },
+      "own": true
+    },
+    {
+      "value": "200 lines / 25KB",
+      "label": {
+        "en": "of MEMORY.md load at session start, whichever comes first; anything past that is invisible unless Claude opens it",
+        "zh": "会话开始时只加载 MEMORY.md 的前 200 行或 25KB（先到者为准）；超出部分除非 Claude 主动打开，否则看不到"
+      },
+      "src": "https://code.claude.com/docs/en/memory"
+    },
+    {
+      "value": "2.1.335",
+      "label": {
+        "en": "the version that adds /claude-api harness-audit; this machine runs 2.1.332, so update before the audit step",
+        "zh": "加入 /claude-api harness-audit 的版本；这台电脑运行的是 2.1.332，所以审计前要先升级"
+      },
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "value": "~90 min",
+      "label": {
+        "en": "a week for the loop below once it is set up, plus about 3 hours once to set it up",
+        "zh": "设置好之后，下面这个循环每周约需 90 分钟；一次性设置约需 3 小时"
+      },
+      "own": true
+    }
+  ],
+  "plain": {
+    "en": "The other pages explain the parts: memory that learns, skills rewritten from failures, evals, a harness that shrinks, agents that check agents, and the limits. This page puts them into one routine you run every week across your own repos.\n\nThe routine is the same improvement loop, with you as the outside signal. **Act**: work normally all week, and let Claude save what it learns to auto memory. **Evaluate**: once a week, look at evidence of what went wrong: /insights, your corrections, failed checks, the pages you rejected. **Reflect**: pick the one failure that cost you most and ask why it happened: missing context, a missing check, a skill that misfires, a rule written for an older model. **Update**: change the thing that shapes every future session, not just this output. Usually that is one line of CLAUDE.md, one memory note, one skill or one hook. **Record**: write the change and its reason in an append-only log, so next week starts from it.\n\nThe key choice is *where* you put the fix. Fixing the output fixes one task. Fixing CLAUDE.md fixes every session in that repo. Fixing a skill or a hook fixes every task that uses it, in every repo. The higher the level, the more each fix is worth, and the more carefully it needs checking before you keep it.\n\nThis site does the same thing to itself: every build reads the last self-audit entry, grades the previous version, and appends what changed.",
+    "zh": "其他几页讲的是各个部件：会学习的记忆、从失败中重写的技能、评测、不断瘦身的 harness、互相检查的智能体，以及极限。这一页把它们组合成一个你每周在自己的仓库里运行的例行流程。\n\n这个流程就是同一个改进循环，而你是来自外部的信号。**行动**：平时照常工作，让 Claude 把学到的东西存进自动记忆。**评估**：每周一次，查看哪里出了问题的证据：/insights、你的纠正、失败的检查、你打回的页面。**反思**：挑出让你损失最大的那一个失败，问它为什么发生：缺上下文、缺检查、技能误触发，还是一条为旧模型写的规则。**更新**：修改会影响以后每一次会话的那个东西，而不只是这一次的产出。通常是 CLAUDE.md 里的一行、一条记忆、一个技能或一个钩子。**记录**：把改动和原因写进一份只追加的日志，下周就从这里开始。\n\n关键的选择是把修复放在*哪里*。修产出，只修好一个任务。修 CLAUDE.md，修好这个仓库的每一次会话。修技能或钩子，修好每一个用到它的任务，在每一个仓库里。层级越高，每次修复的价值越大，也越需要在保留之前认真检查。\n\n这个网站也对自己做同样的事：每次构建都会读取最新一条自我审计记录，给上一版打分，再追加这次改了什么。"
+  },
+  "inside": {
+    "en": "**1. Where each fix belongs.** Pick the lowest level that prevents the failure next time:\n\n| Failure you saw | Put the fix in | Reaches | How you check it worked |\n|---|---|---|---|\n| Claude didn't know a project fact (stack, commands, your bar) | The repo's `CLAUDE.md`, or a memory note | Every session in that repo | Next session, ask a question that needs the fact |\n| The same mistake in several repos | `~/.claude/rules/` or a user-level skill | Every repo on this machine | Run the skill's evals with and without it |\n| A check got skipped | A `Stop` hook or a `verify` skill | Every turn that tries to finish | Break something on purpose and watch the hook catch it |\n| A skill fires at the wrong time or does the task badly | The skill's `description` or body, rewritten from the failing transcript | Every task that triggers it | skill-creator evals and trigger tests |\n| Instructions written for an older model | Delete or simplify them | Every session | `/doctor prompt-audit` before and after |\n| Agent code with old loop limits or forced delegation | The harness code | Every run of that agent | `/claude-api harness-audit`, then your own eval |\n\n**2. One-time setup, about 3 hours** (time estimates are this site's reading):\n\n1. **Update Claude Code** (5 min). You are on 2.1.332; `/claude-api harness-audit` needs 2.1.335.\n2. **A CLAUDE.md in each active repo** (15–20 min each). Run `/init` and then cut the result to what Claude can't discover itself: your quality bar, the commands that prove done, what never to do. Start with palantirtutuor, brainbank, ccdvp-quest and this repo.\n3. **Wire the learning hook you already have** (15 min). Your continuous-learning Stop hook sits in `~/.claude/hooks/hooks.json`, which Claude Code doesn't read. Review it, then move the entry into `~/.claude/settings.json`.\n4. **A verify skill and a Stop hook per repo** (30 min). The skill knows how to prove the work; since v2.1.286 Claude is told to run a skill named `verify` before committing. The hook makes the cheapest check unskippable.\n5. **An append-only log** (30 min). In this repo it is `content/self-audit/audits.json`, the checklist `scripts/self-audit.md`, and `npm run audit`, which runs inside the build; `npm run audit -- --append` adds a draft entry.\n\n**3. The weekly loop, about 90 minutes:**\n\n| When | Step | Command | Time |\n|---|---|---|---|\n| Monday | Evaluate: read the evidence | `/insights`, then `/memory` in each active repo | 20 min |\n| Monday | Prune memory: delete wrong or stale notes | open `~/.claude/projects/<repo>/memory/` | 10 min |\n| Wednesday | Reflect and update: fix the week's costliest failure at the right level | prompt below | 30 min |\n| Wednesday | Check the fix: evals for skills, a broken-on-purpose test for hooks | skill-creator, `npm run build` | 15 min |\n| Friday | Record: append the audit entry, add your verdict | `npm run audit -- --append` | 15 min |\n\n**4. Monthly, about 45 minutes:** `/doctor prompt-audit` across your rules, skills and CLAUDE.md files; `/skill-doctor` to find skills you never use and what they cost in context; read the Claude Code CHANGELOG since last month; after an update, `/claude-api harness-audit` on any agent code you maintain.\n\n**5. Letting the loop run without you.** `/goal` gives a long task a completion condition that a separate model checks after each turn, so \"done\" is decided by a fresh model rather than the worker. `/loop` repeats a prompt on an interval but only while the session is open. For a weekly audit that runs on its own, use a scheduled task. In every case the audit writes a draft; you add the verdict and approve any push.",
+    "zh": "**1. 每种修复该放在哪里。** 选能防止下次再犯的最低层级：\n\n| 你看到的失败 | 修复放在 | 影响范围 | 如何确认修好了 |\n|---|---|---|---|\n| Claude 不知道某个项目事实（技术栈、命令、你的标准） | 仓库的 `CLAUDE.md`，或一条记忆 | 这个仓库的每一次会话 | 下一次会话问一个需要这个事实的问题 |\n| 同一个错误出现在好几个仓库 | `~/.claude/rules/` 或用户级技能 | 这台电脑上的每个仓库 | 分别在有技能和无技能的情况下跑它的评测 |\n| 某个检查被跳过 | `Stop` 钩子或 `verify` 技能 | 每一个想要结束的回合 | 故意弄坏一样东西，看钩子能不能拦住 |\n| 技能在错误的时候触发，或把任务做差 | 根据失败的对话记录重写技能的 `description` 或正文 | 每一个触发它的任务 | skill-creator 评测和触发测试 |\n| 为旧模型写的指令 | 删掉或简化 | 每一次会话 | 修改前后各跑一次 `/doctor prompt-audit` |\n| 智能体代码里有旧的循环上限或强制委派 | harness 代码 | 这个智能体的每一次运行 | `/claude-api harness-audit`，再跑你自己的评测 |\n\n**2. 一次性设置，约 3 小时**（时间估算为本站推算）：\n\n1. **升级 Claude Code**（5 分钟）。你现在是 2.1.332；`/claude-api harness-audit` 需要 2.1.335。\n2. **每个活跃仓库一个 CLAUDE.md**（每个 15–20 分钟）。运行 `/init`，然后把结果删减到 Claude 自己发现不了的内容：你的质量标准、证明完成的命令、绝不能做的事。从 palantirtutuor、brainbank、ccdvp-quest 和本仓库开始。\n3. **接通你已经有的学习钩子**（15 分钟）。你的 continuous-learning Stop 钩子放在 `~/.claude/hooks/hooks.json`，Claude Code 不读这个文件。审阅之后，把这一条移到 `~/.claude/settings.json`。\n4. **每个仓库一个 verify 技能和一个 Stop 钩子**（30 分钟）。技能知道如何证明工作完成；从 v2.1.286 起，Claude 会被提示在提交前运行名为 `verify` 的技能。钩子让最便宜的检查无法被跳过。\n5. **一份只追加的日志**（30 分钟）。在本仓库里是 `content/self-audit/audits.json`、检查清单 `scripts/self-audit.md`，以及在构建中运行的 `npm run audit`；`npm run audit -- --append` 会追加一条记录草稿。\n\n**3. 每周循环，约 90 分钟：**\n\n| 时间 | 步骤 | 命令 | 用时 |\n|---|---|---|---|\n| 周一 | 评估：阅读证据 | `/insights`，然后在每个活跃仓库运行 `/memory` | 20 分钟 |\n| 周一 | 清理记忆：删掉错误或过时的笔记 | 打开 `~/.claude/projects/<repo>/memory/` | 10 分钟 |\n| 周三 | 反思并更新：在正确的层级修复本周代价最大的失败 | 见下方提示词 | 30 分钟 |\n| 周三 | 检查修复：技能跑评测，钩子用故意弄坏的测试验证 | skill-creator、`npm run build` | 15 分钟 |\n| 周五 | 记录：追加审计条目，写上你的评价 | `npm run audit -- --append` | 15 分钟 |\n\n**4. 每月，约 45 分钟：** 对你的规则、技能和 CLAUDE.md 文件运行 `/doctor prompt-audit`；用 `/skill-doctor` 找出从不使用的技能及其上下文开销；阅读上个月以来的 Claude Code 更新日志；升级之后，对你维护的智能体代码运行 `/claude-api harness-audit`。\n\n**5. 让循环在你不在时运行。** `/goal` 给长任务设一个完成条件，由另一个模型在每一轮之后检查，所以“完成”由一个新的模型判定，而不是干活的那个。`/loop` 按间隔重复一个提示，但只在会话开着时有效。要让每周审计自己运行，用计划任务。无论哪种方式，审计都只写草稿；评价由你来写，任何推送都由你批准。"
+  },
+  "why": {
+    "en": "Why weekly, and why you? Because the evaluate step needs a signal from outside the loop, and on this kind of work you are the best one available. A build check can tell that a page compiles; only you could tell that v1 was shallow. A weekly rhythm is often enough to catch drift before it compounds and rarely enough that each review has real evidence to read. The cadence is this site's judgment, not a published figure.\n\nWhy fix the level above the output? Because the output is the only thing that doesn't come back. Anthropic's own loop works this way. The Claude Code team turns failures into hooks or CLAUDE.md rules, so a mistake is caught the next time by the harness rather than by a person. Anthropic used the same idea on its tools: run evals, paste the failing transcripts into Claude Code, let it refactor the tools, and check on held-out tasks. The skill-creator work does it for skills: evals, blind A/B comparisons, and description tuning that improved triggering on 5 of 6 public skills.\n\nWhy also delete? Because each model generation needs less scaffolding. Claude Code cut over 80% of its own system prompt for the Claude 5 models with no measurable loss, and the unhobbling post measured leftover rituals (a reviewer on every tool call, forced delegation) adding cost with no accuracy gain. A loop that only adds rules gets slower and more confused over time. That is why prompt-audit and harness-audit are part of the monthly step: they find the instructions the current model no longer needs.\n\nWhy an append-only log? Because a loop with no record can't tell improving from changing. The log makes the trend visible, lets next week start where this week ended, and gives you something to overrule. On this site your verdict outranks the builder's own score.\n\nThe rejected alternative is a fully automatic loop that edits its own rules every night. It sounds like the goal of this section, but the limits page explains why it drifts: the loop would be grading itself with nobody outside it.",
+    "zh": "为什么是每周，为什么是你？因为评估这一步需要来自循环之外的信号，而在这类工作上，你是能找到的最好的信号。构建检查能看出页面能否编译；只有你能看出 v1 很浅薄。每周一次，频率足以在漂移累积之前发现它，又不至于太频繁，让每次复盘都有真实的证据可读。这个频率是本站的判断，不是公开发表的数据。\n\n为什么要修产出之上的那一层？因为产出是唯一一去不回的东西。Anthropic 自己的循环就是这样运作的。Claude Code 团队把失败变成钩子或 CLAUDE.md 规则，这样下一次同样的错误会被 harness 拦住，而不是靠人。Anthropic 对自己的工具也用了同样的思路：跑评测，把失败的对话记录粘贴进 Claude Code，让它重构工具，再用留出的任务检查。skill-creator 的工作把它用在技能上：评测、盲测 A/B 对比，以及让 6 个公开技能中 5 个的触发效果变好的描述调优。\n\n为什么还要删？因为每一代模型需要的脚手架都更少。Claude Code 为 Claude 5 系列模型删掉了自己 80% 以上的系统提示词，没有可测量的损失；unhobbling 文章测得，残留的“仪式”（每次工具调用都审查、强制委派）只增加成本，不提高准确率。一个只会加规则的循环会越来越慢、越来越混乱。这就是为什么 prompt-audit 和 harness-audit 是每月步骤的一部分：它们找出当前模型已经不需要的指令。\n\n为什么要一份只追加的日志？因为没有记录的循环分不清“在改进”和“在变化”。日志让趋势看得见，让下周从这周结束的地方开始，也给你留下可以推翻的东西。在这个网站上，你的评价优先于构建者自己打的分。\n\n被否决的替代方案是一个每晚自动修改自己规则的全自动循环。听起来像是本板块的目标，但“极限与安全”一页解释了它为什么会漂移：循环在给自己打分，而循环之外没有任何人。"
+  },
+  "rule": {
+    "en": "Once a week, take the costliest failure, fix it at the lowest level that stops it recurring, prove the fix with a check, delete one rule the current model no longer needs, and append the result to a log you can overrule.",
+    "zh": "每周一次：挑出代价最大的失败，在能防止它再次发生的最低层级修复它，用检查证明修复有效，删掉一条当前模型已不需要的规则，再把结果追加到一份你可以推翻的日志里。"
+  },
+  "trap": {
+    "en": "The trap is building the improvement system and never running it. You install a continuous-learning skill, write rules about hooks, add a /learn command, and feel set up. Months later nothing has been learned.\n\nIt happens because setup feels like progress and nothing tells you the loop is idle. A hook in a file Claude Code doesn't read fails silently. A memory folder that stays empty raises no error. A rule that describes hooks you don't have reads just as convincingly as one that matches reality.\n\nYour machine has all three. The continuous-learning Stop hook is in ~/.claude/hooks/hooks.json, which isn't loaded, so ~/.claude/skills/learned/ was never created. ~/.claude/rules/hooks.md lists hooks that ~/.claude/settings.json doesn't contain. And this repo's memory folder was empty until today, even after you had asked several times for more depth.\n\nWhat to do instead: check the loop by its output, not its configuration. Each Friday, ask: what was learned this week, where is it written, and did a session use it? If the answer is nothing, fix the wiring before adding anything new.",
+    "zh": "陷阱是搭好了改进系统，却从来不运行它。你装了一个 continuous-learning 技能，写了关于钩子的规则，加了一个 /learn 命令，觉得一切就绪。几个月后，什么也没学到。\n\n之所以会这样，是因为搭建本身感觉就像进步，而没有任何东西告诉你循环其实是闲置的。放在 Claude Code 不读取的文件里的钩子会悄无声息地失效。一直空着的记忆文件夹不会报错。一条描述着你并不存在的钩子的规则，读起来和一条符合现实的规则一样可信。\n\n你的电脑上三样都有。continuous-learning 的 Stop 钩子在 ~/.claude/hooks/hooks.json 里，这个文件不会被加载，所以 ~/.claude/skills/learned/ 从未被创建。~/.claude/rules/hooks.md 列出的钩子，~/.claude/settings.json 里一个都没有。本仓库的记忆文件夹直到今天都是空的，尽管你已经多次要求内容要更深入。\n\n正确的做法：用循环的产出来检查它，而不是看配置。每周五问自己：这周学到了什么，写在哪里，有没有某次会话用上了它？如果答案是“什么都没有”，在加任何新东西之前，先把接线修好。"
+  },
+  "analogy": {
+    "en": "A restaurant kitchen's end-of-week review. The cooks work all week (act). On Friday the head chef reads the complaint cards and the waste log (evaluate), picks the dish that went wrong most (reflect), and changes the recipe card, the prep checklist or the supplier, not just Tuesday's plate (update). The change is tested at family meal before it reaches customers (check), and written in the kitchen book with the date and the reason (record). Old recipe cards that no longer fit the new oven get thrown out.",
+    "zh": "餐厅后厨的周末复盘。厨师们一周都在干活（行动）。周五，主厨翻看投诉卡和损耗记录（评估），挑出出错最多的那道菜（反思），然后改的是菜谱卡、备料清单或供应商，而不只是周二那一盘（更新）。改动在员工餐上先试过，才端给顾客（检查），并连同日期和原因写进厨房手册（记录）。不再适合新烤箱的旧菜谱卡会被扔掉。"
+  },
+  "analogyBreaks": {
+    "en": "A kitchen's cooks remember last week; each Claude session starts fresh and knows only what is written in CLAUDE.md, memory, skills and hooks, so a fix that isn't written down didn't happen. And a recipe change reaches one kitchen, while a user-level skill or rule changes every repo on your machine at once, which is why it needs a check first.",
+    "zh": "厨房里的厨师记得上周的事；而每一次 Claude 会话都是全新开始，只知道写在 CLAUDE.md、记忆、技能和钩子里的东西，所以没写下来的修复就等于没发生。而且一次菜谱修改只影响一个厨房，用户级的技能或规则却会同时改变你电脑上的每一个仓库，所以要先检查。"
+  },
+  "timeline": [
+    {
+      "date": "2025-07-02",
+      "ver": "1.0.41",
+      "en": "Stop hooks split into Stop and SubagentStop. A script can refuse to let Claude finish: the building block for an unskippable verify step.",
+      "zh": "Stop 钩子拆分为 Stop 和 SubagentStop。脚本可以拒绝让 Claude 结束：这是无法跳过的验证步骤的基础。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2025-10-16",
+      "ver": "2.0.20",
+      "en": "Skills arrive in Claude Code: a fix written once as a SKILL.md reaches every task that triggers it.",
+      "zh": "Claude Code 支持技能：一次写进 SKILL.md 的修复，会作用于每一个触发它的任务。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2025-10-30",
+      "ver": "2.0.30",
+      "en": "Prompt-based Stop hooks: a model, not a script, can judge whether the turn is really done.",
+      "zh": "基于提示词的 Stop 钩子：判断这一轮是否真正完成的可以是一个模型，而不只是脚本。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-02-25",
+      "ver": "2.1.59",
+      "en": "Auto memory: Claude saves useful context itself, managed with /memory. The act step now records lessons without you.",
+      "zh": "自动记忆：Claude 自己保存有用的上下文，用 /memory 管理。行动这一步可以在你不参与的情况下记录经验。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-03-03",
+      "en": "skill-creator gains evals, a benchmark mode and blind A/B comparisons; description tuning improves triggering on 5 of 6 public skills.",
+      "zh": "skill-creator 加入评测、基准模式和盲测 A/B 对比；描述调优让 6 个公开技能中 5 个的触发效果变好。",
+      "src": "https://claude.com/blog/improving-skill-creator-test-measure-and-refine-agent-skills"
+    },
+    {
+      "date": "2026-03-06",
+      "ver": "2.1.71",
+      "en": "/loop and in-session scheduling: a prompt can repeat on an interval while the session is open.",
+      "zh": "/loop 和会话内定时：会话开着时，一个提示可以按间隔重复执行。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-05-11",
+      "ver": "2.1.139",
+      "en": "/goal: a completion condition checked after every turn by a separate model, so the worker doesn't decide when it is done.",
+      "zh": "/goal：完成条件在每一轮之后由另一个模型检查，所以不是由干活的模型决定自己是否完成。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-09-04",
+      "ver": "2.1.261",
+      "en": "/skill-doctor shows skills you never use and what they cost in context: pruning becomes measurable.",
+      "zh": "/skill-doctor 显示从未使用的技能及其上下文开销：清理变得可以度量。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-09-25",
+      "ver": "2.1.283",
+      "en": "/doctor prompt-audit checks your CLAUDE.md, rules, skills and agents for old-model patterns, missing references and contradictions, and proposes edits.",
+      "zh": "/doctor prompt-audit 检查你的 CLAUDE.md、规则、技能和智能体中的旧模型写法、失效引用和相互矛盾之处，并提出修改建议。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-09-30",
+      "ver": "2.1.286",
+      "en": "If a skill named verify exists, Claude is told to run it before committing (not for docs-only or tests-only commits).",
+      "zh": "如果存在名为 verify 的技能，Claude 会被提示在提交前运行它（纯文档或纯测试的提交除外）。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-12-02",
+      "ver": "2.1.335",
+      "en": "/claude-api harness-audit finds agent code written for older models and proposes a diff; prompt-audit learns to flag always-delegate and broad ask-first rules.",
+      "zh": "/claude-api harness-audit 找出为旧模型写的智能体代码并给出 diff；prompt-audit 开始标记“总是委派”和过宽的“先问再做”规则。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-12-12",
+      "en": "This site starts an append-only self-audit log: v1 rejected as shallow, v2 approved, and every build since grades the one before.",
+      "zh": "本站开始记录只追加的自我审计日志：v1 因浅薄被否决，v2 获批，此后每次构建都给上一版打分。"
+    }
+  ],
+  "doNow": [
+    {
+      "title": {
+        "en": "Find out which parts of your loop are actually wired",
+        "zh": "查清你的循环哪些部分真正接通了"
+      },
+      "body": {
+        "en": "Before adding anything, check what runs. This asks Claude to compare what your rules claim with what Claude Code actually loads, and to change nothing.",
+        "zh": "加任何新东西之前，先查清什么在运行。这个提示让 Claude 对比你的规则声称的内容和 Claude Code 实际加载的内容，并且什么都不修改。"
+      },
+      "code": "Audit my self-improvement setup without changing anything. Compare ~/.claude/rules/*.md with what Claude Code actually loads: hooks in ~/.claude/settings.json and project settings, skills in ~/.claude/skills, agents, commands, and the memory folders under ~/.claude/projects. For each thing my rules describe, say whether it is active, and for anything inactive, show the exact change that would turn it on.",
+      "codeZh": "在不做任何修改的前提下，审计我的自我改进设置。把 ~/.claude/rules/*.md 与 Claude Code 实际加载的内容对比：~/.claude/settings.json 和项目设置中的钩子、~/.claude/skills 中的技能、智能体、命令，以及 ~/.claude/projects 下的记忆文件夹。对我的规则描述的每一项，说明它是否生效；对任何未生效的，给出能让它生效的具体修改。"
+    },
+    {
+      "title": {
+        "en": "Give each active repo a CLAUDE.md worth reading",
+        "zh": "给每个活跃仓库一个值得读的 CLAUDE.md"
+      },
+      "body": {
+        "en": "Run /init, then cut. Keep only what Claude can't find by reading the code: your quality bar, the commands that prove done, and what never to do.",
+        "zh": "运行 /init，然后删减。只保留 Claude 读代码也找不到的东西：你的质量标准、证明完成的命令，以及绝不能做的事。"
+      },
+      "code": "Run /init for this repo. Then cut the result to under 60 lines: keep my quality bar (in-depth, intuitive, EN and ZH one for one, screenshots before I review), the commands that prove a change is done, and the rule that nothing is pushed until I approve. Remove anything Claude could learn by reading the code. Show me the file before saving.",
+      "codeZh": "为这个仓库运行 /init。然后把结果删减到 60 行以内：保留我的质量标准（深入、直观、中英文一一对应、我审阅前先截图）、证明改动完成的命令，以及“我批准之前不推送任何东西”这条规则。删掉 Claude 读代码就能知道的内容。保存前先给我看。"
+    },
+    {
+      "title": {
+        "en": "Run the weekly reflect step",
+        "zh": "运行每周的反思步骤"
+      },
+      "body": {
+        "en": "Use this every Wednesday. It forces one fix, at the right level, with a check, instead of a list of good intentions.",
+        "zh": "每周三用它。它逼你做出一个修复，放在正确的层级，并附上检查，而不是一串良好的愿望。"
+      },
+      "code": "Look at this week's evidence: /insights, the memory notes added since last Friday, failed builds or checks, and anything I rejected. Pick the single failure that cost me the most time. Tell me why it happened and which level should change (CLAUDE.md, a memory note, a rule, a skill, a hook, or harness code). Propose one change at that level, plus a check that proves it works. Also name one existing instruction that the current model no longer needs. Don't apply anything until I say so.",
+      "codeZh": "看本周的证据：/insights、上周五以来新增的记忆、失败的构建或检查，以及我打回的任何东西。挑出让我花时间最多的那一个失败。告诉我它为什么发生、应该改哪个层级（CLAUDE.md、记忆、规则、技能、钩子或 harness 代码）。在那个层级提出一个改动，并给出证明它有效的检查。再指出一条当前模型已经不需要的现有指令。我说可以之前不要应用任何改动。"
+    },
+    {
+      "title": {
+        "en": "Monthly: audit prompts and harness",
+        "zh": "每月：审计提示词和 harness"
+      },
+      "body": {
+        "en": "Update first (harness-audit needs 2.1.335). Both audits only propose changes; read the diff before accepting.",
+        "zh": "先升级（harness-audit 需要 2.1.335）。两个审计都只提出修改建议；接受之前先读 diff。"
+      },
+      "code": "claude update\n/doctor prompt-audit\n/skill-doctor\n/claude-api harness-audit"
+    },
+    {
+      "title": {
+        "en": "Friday: append the audit entry",
+        "zh": "周五：追加审计条目"
+      },
+      "body": {
+        "en": "In this repo the log lives in content/self-audit/audits.json. The script adds a draft; you fill in what changed, what is next, and your verdict.",
+        "zh": "在本仓库中，日志位于 content/self-audit/audits.json。脚本会添加一条草稿；改了什么、下一步、以及你的评价，由你来填写。"
+      },
+      "code": "npm run audit\nnpm run audit -- --append"
+    }
+  ],
+  "yours": {
+    "project": "aiimplementation",
+    "en": "Your machine already has most of the parts and very little of the loop running. Of 72 folders in ~/git, 6 have a CLAUDE.md (axiom, axiom-workbench, career-ops, claude-how-to-zh, datamatter-llmlocalai, rlmmodel). palantirtutuor, brainbank, ccdvp-quest and this repo, the sites you compare against, have none, so every session there starts without your bar.\n\nYour learning loop is installed but not wired. The continuous-learning skill and its Stop hook (evaluate-session.sh) exist, with `\"auto_approve\": false`, which is a good choice. But the hook is in ~/.claude/hooks/hooks.json, and ~/.claude/settings.json holds only model, effort and update channel, so the hook never runs and ~/.claude/skills/learned/ was never created. ~/.claude/rules/hooks.md describes these hooks as active. One reviewed move of the hook entry into settings.json wires it. You are on Claude Code 2.1.332, three versions short of harness-audit.\n\nMemory: CogniBloom, your Databricks notes and your home folder have MEMORY.md files; palantirtutuor's memory is empty, and this repo's was empty until today, when I saved the first note: your depth bar and the rule to screenshot before you review and never push before you approve.\n\nThis site is the worked example. v1 was rejected as shallow; v2 rebuilt the agent loop and you approved it; v3, this build, adds this section and the self-audit log. Start the loop this Friday with `npm run audit -- --append`.",
+    "zh": "你的电脑上已经有了大部分部件，但真正运转的循环很少。~/git 下的 72 个文件夹里，有 6 个有 CLAUDE.md（axiom、axiom-workbench、career-ops、claude-how-to-zh、datamatter-llmlocalai、rlmmodel）。palantirtutuor、brainbank、ccdvp-quest 和本仓库，也就是你拿来对比的那几个网站，一个都没有，所以那里的每次会话都是在不知道你的标准的情况下开始的。\n\n你的学习循环装好了，但没接通。continuous-learning 技能和它的 Stop 钩子（evaluate-session.sh）都在，并且设置了 `\"auto_approve\": false`，这是个好选择。但钩子放在 ~/.claude/hooks/hooks.json，而 ~/.claude/settings.json 里只有模型、effort 和更新渠道，所以钩子从未运行，~/.claude/skills/learned/ 也从未被创建。~/.claude/rules/hooks.md 却把这些钩子描述为已生效。审阅之后，把这条钩子配置移到 settings.json，就能接通。你现在用的是 Claude Code 2.1.332，离 harness-audit 还差三个版本。\n\n记忆方面：CogniBloom、你的 Databricks 笔记和你的用户主目录都有 MEMORY.md；palantirtutuor 的记忆是空的，本仓库的记忆直到今天也是空的，今天我保存了第一条：你的深度标准，以及“你审阅前先截图、你批准前绝不推送”的规则。\n\n这个网站就是现成的示例。v1 因浅薄被否决；v2 重建了智能体循环并获得你的批准；v3，也就是这次构建，加入了这个板块和自我审计日志。这周五就用 `npm run audit -- --append` 开始这个循环。"
+  },
+  "check": [
+    {
+      "q": {
+        "en": "Claude keeps forgetting that this site needs Chinese one for one with English. Where does the fix go?",
+        "zh": "Claude 总是忘记这个网站需要中英文一一对应。修复应该放在哪里？"
+      },
+      "a": {
+        "en": "In the repo's CLAUDE.md, because it is a project fact every session needs, and in a check (npm run audit compares EN and ZH), because written advice can be missed and a check can't. A memory note alone helps, but only the first 200 lines or 25KB of MEMORY.md load.",
+        "zh": "放进仓库的 CLAUDE.md，因为这是每次会话都需要的项目事实；同时放进一个检查（npm run audit 会比对中英文），因为书面建议可能被忽略，而检查不会。只写一条记忆也有帮助，但 MEMORY.md 只加载前 200 行或 25KB。"
+      }
+    },
+    {
+      "q": {
+        "en": "You installed a continuous-learning skill months ago. How do you know whether it has done anything?",
+        "zh": "你几个月前装了一个 continuous-learning 技能。怎么知道它到底有没有起作用？"
+      },
+      "a": {
+        "en": "Look at its output, not its config: does ~/.claude/skills/learned/ exist and hold anything, and did a later session use it? On this machine the folder doesn't exist, because the hook is in a file Claude Code doesn't load.",
+        "zh": "看它的产出，而不是配置：~/.claude/skills/learned/ 是否存在、里面有没有东西，后来的会话有没有用上它？在这台电脑上，这个文件夹不存在，因为钩子放在 Claude Code 不加载的文件里。"
+      }
+    },
+    {
+      "q": {
+        "en": "Why does the weekly loop include deleting a rule, not just adding one?",
+        "zh": "为什么每周循环里包括删掉一条规则，而不只是加规则？"
+      },
+      "a": {
+        "en": "Newer models need less scaffolding, and leftover rules cost tokens and can make results worse: Claude Code cut over 80% of its system prompt for Claude 5 with no loss, and forced delegation or per-step review add cost without accuracy. A loop that only adds rules gets slower and more confused.",
+        "zh": "新模型需要的脚手架更少，残留的规则既耗 token，又可能让结果更差：Claude Code 为 Claude 5 删掉了 80% 以上的系统提示词而没有损失，强制委派或逐步审查只增加成本、不提高准确率。只加不删的循环会越来越慢、越来越混乱。"
+      }
+    },
+    {
+      "q": {
+        "en": "What is the difference between /goal and /loop, and which one runs a weekly audit?",
+        "zh": "/goal 和 /loop 有什么区别？哪一个用来跑每周审计？"
+      },
+      "a": {
+        "en": "/goal keeps one task going until a separate model judges a completion condition met. /loop repeats a prompt on an interval, but only while the session is open. Neither is a weekly job on its own; use a scheduled task for that, and keep its output a draft you review.",
+        "zh": "/goal 让一个任务持续进行，直到另一个模型判定完成条件已满足。/loop 按间隔重复一个提示，但只在会话开着时有效。两者本身都不是每周任务；每周任务要用计划任务，并且它的产出只是草稿，由你审阅。"
+      }
+    }
+  ],
+  "sources": [
+    {
+      "t": "Claude Code docs: memory (auto memory, MEMORY.md limits)",
+      "u": "https://code.claude.com/docs/en/memory",
+      "k": "docs"
+    },
+    {
+      "t": "Claude Code docs: skills",
+      "u": "https://code.claude.com/docs/en/skills",
+      "k": "docs"
+    },
+    {
+      "t": "Claude Code docs: hooks",
+      "u": "https://code.claude.com/docs/en/hooks",
+      "k": "docs"
+    },
+    {
+      "t": "Claude Code docs: /goal",
+      "u": "https://code.claude.com/docs/en/goal",
+      "k": "docs"
+    },
+    {
+      "t": "Claude Code docs: commands (/insights, /init, /skill-doctor)",
+      "u": "https://code.claude.com/docs/en/commands",
+      "k": "docs"
+    },
+    {
+      "t": "Claude Code CHANGELOG (auto memory 2.1.59, /goal 2.1.139, prompt-audit 2.1.283, harness-audit 2.1.335)",
+      "u": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md",
+      "k": "changelog"
+    },
+    {
+      "t": "Improving skill-creator: test, measure, and refine Agent Skills (2026-03-03)",
+      "u": "https://claude.com/blog/improving-skill-creator-test-measure-and-refine-agent-skills",
+      "k": "blog"
+    },
+    {
+      "t": "Writing effective tools for agents, with agents (2025-09-11)",
+      "u": "https://www.anthropic.com/research/writing-tools-for-agents",
+      "k": "post"
+    },
+    {
+      "t": "How the Claude Code team thinks about verification (2026-11-16)",
+      "u": "https://claude.dev/blog/how-the-claude-code-team-thinks-about-verification/",
+      "k": "blog"
+    },
+    {
+      "t": "The new rules of context engineering for Claude 5 generation models (2026-07-24)",
+      "u": "https://claude.dev/blog/the-new-rules-of-context-engineering-for-claude-5-generation-models/",
+      "k": "blog"
+    },
+    {
+      "t": "Unhobbling agent harnesses (2026-12-08)",
+      "u": "https://claude.dev/blog/unhobbling-agent-harnesses/",
+      "k": "blog"
+    }
+  ],
+  "related": [
+    "improvement-loop",
+    "memory-dreaming",
+    "self-improving-skills",
+    "limits-safety"
+  ]
+}

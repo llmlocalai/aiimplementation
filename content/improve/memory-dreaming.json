@@ -1,0 +1,268 @@
+{
+  "id": "memory-dreaming",
+  "order": 2,
+  "title": { "en": "Memory that learns", "zh": "会学习的记忆" },
+  "hook": {
+    "en": "Auto memory lets a lesson outlive the session. Dreaming is the second half: an offline pass that rereads what happened and fixes, merges and prunes the notes before a wrong one gets trusted forever.",
+    "zh": "自动记忆让一条教训能活过当前会话。“做梦”是另一半：一次离线整理，重读发生过的事，在某条错误笔记被永远信任之前，把笔记修正、合并、精简。"
+  },
+  "readMinutes": 12,
+  "lastChecked": "2026-12-12",
+  "numbers": [
+    {
+      "value": "0.655 → 0.838",
+      "label": {
+        "en": "Opus 5.5 on CL-Bench without and with memory, in Anthropic's agent memory experiments",
+        "zh": "在 Anthropic 的智能体记忆实验中，Opus 5.5 在 CL-Bench 上不用记忆与使用记忆的得分"
+      },
+      "src": "https://www.anthropic.com/research/components-of-agent-memory"
+    },
+    {
+      "value": "13% → 48%",
+      "label": {
+        "en": "of graded criteria met by a wiki that dreaming built up over 128 sessions, on a corpus of about 350,000 files",
+        "zh": "在约 35 万个文件的语料上，“做梦”在 128 个会话中逐步建立的维基所满足的评分项比例"
+      },
+      "src": "https://www.anthropic.com/research/components-of-agent-memory"
+    },
+    {
+      "value": "200 lines / 25KB",
+      "label": {
+        "en": "of MEMORY.md load at session start, whichever comes first; topic files load only when Claude opens them",
+        "zh": "会话开始时只加载 MEMORY.md 的前 200 行或前 25KB（先到者为准）；主题文件只在 Claude 主动打开时加载"
+      },
+      "src": "https://code.claude.com/docs/en/memory"
+    },
+    {
+      "value": "1.77×",
+      "label": {
+        "en": "the size one dreamed wiki reached relative to the source corpus it summarized: memory can grow past the thing it remembers",
+        "zh": "一个由“做梦”生成的维基，体积达到它所总结的原始语料的 1.77 倍：记忆可能长得比它所记的东西还大"
+      },
+      "src": "https://www.anthropic.com/research/components-of-agent-memory"
+    }
+  ],
+  "plain": {
+    "en": "In the improvement loop, memory is the cheapest place to put an update. When Claude learns something in a session that it could not read off the repo (you prefer one bundled PR, the staging deploy needs a VPN, ds rejects shallow pages), auto memory lets it write that down by itself. The notes live in `~/.claude/projects/<project>/memory/`. A short index, `MEMORY.md`, loads at the start of every session in that repo; the topic files it points to are read only when needed.\n\nWriting notes is half of a memory that learns. The other half is keeping them true. Notes pile up, repeat each other, go stale when the code changes, and some are wrong from the day they were written. A wrong note is worse than no note, because Claude trusts it every session. Anthropic calls the fix **dreaming**: an offline pass, run between tasks, in which Claude rereads its past transcripts and notes, corrects the wrong ones, merges duplicates, builds better summaries and decides what should be preloaded next time.\n\nDreaming, as Anthropic tested it, runs on Claude Managed Agents. Claude Code has no built-in dream step. What it has is pressure: a size limit on the index, and a reminder to compact it. The consolidation pass itself is something you run, with one prompt, on a schedule you pick.",
+    "zh": "在改进循环里，记忆是放置更新成本最低的地方。当 Claude 在会话中学到一些无法从仓库里读出来的东西（你喜欢一个打包好的 PR、预发布环境部署需要 VPN、ds 不接受浅显的页面），自动记忆让它自己把这些写下来。笔记存放在 `~/.claude/projects/<project>/memory/`。一份简短的索引 `MEMORY.md` 会在这个仓库每个会话开始时加载；它所指向的主题文件只在需要时才读。\n\n写笔记只是“会学习的记忆”的一半。另一半是让笔记保持正确。笔记会越积越多、彼此重复、在代码变化后过时，有些甚至从写下那天起就是错的。一条错误的笔记比没有笔记更糟，因为 Claude 每个会话都会信任它。Anthropic 把解决办法称为**做梦（dreaming）**：在任务之间运行的一次离线整理，Claude 重读过去的对话记录和笔记，纠正错误的、合并重复的、建立更好的摘要，并决定下次应该预先加载什么。\n\n按 Anthropic 的测试方式，做梦运行在 Claude Managed Agents 上。Claude Code 没有内置的做梦步骤。它有的是“压力”：索引的大小上限，以及一条提醒你精简索引的提示。整理这一步本身，需要你用一条提示词、按你选定的周期来运行。"
+  },
+  "inside": {
+    "en": "**1. Where memory lives, and when it loads.**\n\n| Layer | Where | Loaded | Written by |\n|---|---|---|---|\n| Transcripts | `~/.claude/projects/<project>/*.jsonl` | Never automatically; the raw record | The harness, every turn |\n| Memory index | `memory/MEMORY.md`, one line per note | First 200 lines or 25KB, every session | Claude (auto memory) |\n| Topic files | `memory/<name>.md`, one fact each | Only when Claude opens one | Claude |\n| Subagent memory | `~/.claude/agent-memory/<name>/` (user), `.claude/agent-memory/<name>/` (project), `.claude/agent-memory-local/<name>/` (local) | That subagent's own index, same 200-line/25KB rule | The subagent |\n| Instructions | CLAUDE.md, `.claude/rules/` | Always (unscoped rules) | You, or Claude when asked |\n\nThe memory folder is one per git repository, shared by its worktrees (v2.1.63), and stays on your machine. You can move it with `autoMemoryDirectory` (v2.1.74) or switch it off with `autoMemoryEnabled` or `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1`.\n\n**2. Four kinds of note.** The docs name four types, and each answers a different question:\n\n- **user**: who you are and how you like to work.\n- **feedback**: a correction or a confirmed approach, with the reason. This is where an outside signal from you becomes a lasting update.\n- **project**: goals, constraints and decisions that the code and git history do not record.\n- **reference**: pointers to dashboards, tickets and docs, never the content itself.\n\nWhat does not belong: anything the repo already says, one-off details, and secrets. Save where a key is kept, never the key.\n\n**3. The limits push toward consolidation.** At launch (v2.1.59, February 2026) the index was cut at 200 lines. v2.1.83 added a 25KB cap. v2.1.186 reminds Claude to compact `MEMORY.md` when it nears the limit, and v2.1.210 makes a write that leaves it over the limit return an explicit error instead of silently truncating. In the docs, the instruction near the limit is to merge or drop stale entries. That is the closest Claude Code comes to a built-in dream.\n\n**4. Dreaming, as Anthropic describes it** (post of 2026-11-06). Memory has four layers: raw transcripts, notes the agent writes, representations such as wikis, and the small context injected into every session. Dreaming works offline across them: it fixes wrong notes, writes missing ones, builds representations, and promotes the most useful notes into the injected layer. The results:\n\n- On CL-Bench, Opus 5.5 went from 0.655 without memory to 0.838 with it. Sonnet 4.6 moved only from 0.330 to 0.364, and to 0.641 once the memory instructions were refined.\n- A wiki built by dreaming over 128 sessions, on a corpus of about 350,000 files and 25 questions, raised graded criteria from 13% to 48%. Wiki plus search reached 61%, against 53% for search alone.\n- Facts from a contract that made it into the brief went from 41 of 57 to 57 of 57.\n- In Pokémon, a wrong note about where a PokéCenter was sent the agent off a ledge again and again; once dreaming corrected it, the agent got through.\n\nThe risks are named too: wrong notes get trusted and carried forward, memory drifts as the environment changes, injected context costs tokens and dilutes adherence, and one wiki grew to 1.77 times the corpus it summarized.\n\n**5. Running your own pass in Claude Code.** Since there is no built-in step, the pass is a prompt: reread each memory file against the current repo and recent sessions; merge duplicates; delete what is stale or derivable from the code; fix what is wrong; add dates to anything that can change; keep `MEMORY.md` to one line per note. Then you review the diff. The review is the outside signal that keeps the pass honest.",
+    "zh": "**1. 记忆存在哪里，什么时候加载。**\n\n| 层 | 位置 | 何时加载 | 由谁写入 |\n|---|---|---|---|\n| 对话记录 | `~/.claude/projects/<project>/*.jsonl` | 从不自动加载；是原始记录 | harness，每一轮 |\n| 记忆索引 | `memory/MEMORY.md`，每条笔记一行 | 每个会话加载前 200 行或 25KB | Claude（自动记忆） |\n| 主题文件 | `memory/<name>.md`，每个文件一条事实 | 只在 Claude 打开时 | Claude |\n| 子智能体记忆 | `~/.claude/agent-memory/<name>/`（用户级）、`.claude/agent-memory/<name>/`（项目级）、`.claude/agent-memory-local/<name>/`（本地） | 该子智能体自己的索引，同样适用 200 行/25KB 规则 | 子智能体 |\n| 指令 | CLAUDE.md、`.claude/rules/` | 始终加载（未限定范围的规则） | 你，或者在你要求时由 Claude 写 |\n\n记忆文件夹按 git 仓库划分，每个仓库一个，同一仓库的多个工作树共享（v2.1.63），并且只保存在你的机器上。你可以用 `autoMemoryDirectory`（v2.1.74）移动它，也可以用 `autoMemoryEnabled` 或 `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` 关掉它。\n\n**2. 四种笔记。** 文档列出了四种类型，各自回答不同的问题：\n\n- **user**：你是谁，你喜欢怎样工作。\n- **feedback**：一次纠正或一个被确认的做法，并附上原因。来自你的外部信号，就是在这里变成持久的更新。\n- **project**：代码和 git 历史没有记录的目标、约束和决定。\n- **reference**：指向仪表盘、工单和文档的链接，而不是内容本身。\n\n不该放进去的：仓库里已经写明的东西、一次性的细节，以及密钥。记下密钥存放在哪里，永远不要记密钥本身。\n\n**3. 上限在推动整理。** 刚推出时（v2.1.59，2026 年 2 月），索引在 200 行处截断。v2.1.83 增加了 25KB 的上限。v2.1.186 会在 `MEMORY.md` 接近上限时提醒 Claude 精简它；v2.1.210 让一次导致超限的写入返回明确的错误，而不是悄悄截断。文档里，接近上限时的指示是“合并或删除过时的条目”。这就是 Claude Code 最接近内置“做梦”的地方。\n\n**4. Anthropic 描述的“做梦”**（2026-11-06 的文章）。记忆有四层：原始对话记录、智能体写的笔记、维基这类表示，以及注入到每个会话的那一小段上下文。做梦在这几层之间离线工作：修正错误的笔记，补写缺失的笔记，建立表示，并把最有用的笔记提升到注入层。结果如下：\n\n- 在 CL-Bench 上，Opus 5.5 从不用记忆的 0.655 提高到使用记忆的 0.838。Sonnet 4.6 只从 0.330 提高到 0.364，在改进记忆指令后达到 0.641。\n- 在约 35 万个文件、25 个问题的语料上，做梦在 128 个会话中建立的维基，把评分项满足率从 13% 提高到 48%。维基加搜索达到 61%，单用搜索是 53%。\n- 合同中进入简报的事实，从 57 条里的 41 条提高到 57 条全部。\n- 在宝可梦游戏里，一条关于宝可梦中心位置的错误笔记，让智能体一次又一次地从悬崖边走下去；做梦纠正了这条笔记之后，智能体顺利通过了。\n\n风险也写得很清楚：错误的笔记会被信任并一路沿用；记忆会随环境变化而漂移；注入的上下文要花 token，还会稀释指令的遵循度；有一个维基长到了它所总结语料的 1.77 倍。\n\n**5. 在 Claude Code 里自己跑一次整理。** 既然没有内置步骤，这次整理就是一条提示词：对照当前仓库和最近的会话重读每个记忆文件；合并重复的；删掉过时的或能从代码里推出来的；修正错误的；给任何可能变化的内容加上日期；让 `MEMORY.md` 保持每条笔记一行。然后由你审阅差异。你的审阅，就是让这次整理保持诚实的外部信号。"
+  },
+  "why": {
+    "en": "**Why a tiny index instead of loading everything.** Injected text is paid for on every request and, as the docs warn, longer instruction files lower adherence. So the always-loaded part is an index of one-line pointers, and the detail sits in topic files that cost nothing until opened. The 200-line and 25KB limits are that design made enforceable.\n\n**Why Claude decides what to save.** The memory post tested rules such as “record only failures”. They weakened the stronger models, which did better when told what memory is for and left to choose. Older models gained the most from steering; newer ones read memory and tested their own notes unprompted. So the harness states the purpose (survive the session, save what the repo cannot tell you) and leaves the how to Claude. The same idea goes back to Reflexion in 2023: lessons written in words, kept in a memory that the next attempt reads, with no change to the model.\n\n**Why consolidation happens offline.** While working, an agent is biased toward saving: everything looks useful in the moment. Afterward it can compare a note with what actually happened next. That is why the post compares dreaming to replay during sleep. It is also why the pass needs the transcripts: a note can only be corrected against evidence, not against itself.\n\n**Why memory is plain files.** A wrong note is invisible if it lives inside a model; it is one line in a diff if it lives in `memory/`. Plain Markdown lets you read what Claude believes about you and your project, correct it, delete it, or keep it out of git. That reviewability is the safety mechanism, because the main risk of memory is confident error that repeats every session.",
+    "zh": "**为什么用一份很小的索引，而不是全部加载。** 注入的文本每次请求都要付费；而且文档也提醒，指令文件越长，遵循度越低。所以始终加载的部分是一份由一行一个指针组成的索引，细节放在主题文件里，不打开就不花任何成本。200 行和 25KB 的上限，就是把这个设计变成了可强制执行的规则。\n\n**为什么由 Claude 决定保存什么。** 那篇记忆文章测试过“只记录失败”这类规则。它们削弱了更强的模型；那些模型在被告知记忆的用途、并自行选择时表现更好。较旧的模型从引导中获益最多；较新的模型会主动阅读记忆并验证自己的笔记。所以 harness 说明目的（活过当前会话，保存仓库告诉不了你的东西），把“怎么做”交给 Claude。这个想法可以追溯到 2023 年的 Reflexion：用文字写下教训，存进下一次尝试会读的记忆里，不改动模型本身。\n\n**为什么整理要离线进行。** 在干活时，智能体倾向于什么都存：当下每样东西看起来都有用。事后，它才能把一条笔记和之后真正发生的事对照。这就是为什么那篇文章把做梦比作睡眠中的记忆回放。这也是为什么整理需要对话记录：一条笔记只能对照证据来纠正，不能对照它自己。\n\n**为什么记忆是普通文件。** 如果一条错误笔记藏在模型内部，你根本看不见；如果它在 `memory/` 里，它就是差异里的一行。普通 Markdown 让你能读到 Claude 对你和你的项目相信什么，可以纠正、删除，或者不让它进 git。这种可审阅性就是安全机制，因为记忆的主要风险，是每个会话都在重复的、自信的错误。"
+  },
+  "rule": {
+    "en": "Let Claude write memory, but schedule the pass that checks it. Every note should be something the repo cannot tell you, dated if it can change, and reviewed by you when it is consolidated.",
+    "zh": "让 Claude 写记忆，但要定期安排一次检查记忆的整理。每条笔记都应该是仓库告诉不了你的东西；可能变化的要标日期；整理时由你来审阅。"
+  },
+  "trap": {
+    "en": "The trap is the confident stale note. Months ago Claude saved “deploy with `npm run deploy:prod`”. The script was renamed. Every session since has read the note, tried the old command, hit an error, and worked around it, or worse, quietly used a fallback that deploys somewhere else. Nothing flags the note, because nothing checks memory against reality. The Pokémon agent that kept walking off the same ledge is the same failure.\n\nThe opposite trap is hoarding: saving every detail until the index is cut off at 200 lines and the notes that matter never load. Anthropic's own wiki grew to 1.77 times the corpus it was summarizing.\n\nInstead: keep one fact per topic file and one line per note in the index; date anything that can change; never store secrets or things the code already says; and run a consolidation pass on a schedule (weekly, or whenever the index nears its limit) that rereads notes against the repo and recent sessions, with you reviewing the diff.",
+    "zh": "陷阱是“自信的过时笔记”。几个月前 Claude 存下了“用 `npm run deploy:prod` 部署”。后来脚本改名了。从那以后的每个会话都读到这条笔记，试旧命令，报错，再绕过去；更糟的情况是，悄悄用了某个部署到别处的备用方案。没有任何东西标出这条笔记有问题，因为没有任何东西拿记忆去对照现实。那个一次又一次从同一个悬崖走下去的宝可梦智能体，犯的是同一种错。\n\n相反的陷阱是囤积：什么细节都存，直到索引在 200 行处被截断，真正重要的笔记再也加载不进来。Anthropic 自己的维基都长到了它所总结语料的 1.77 倍。\n\n正确做法：每个主题文件只放一条事实，索引里每条笔记只占一行；可能变化的内容标上日期；永远不要存密钥或代码里已经写明的东西；按固定周期（每周一次，或索引接近上限时）跑一次整理，对照仓库和最近的会话重读笔记，由你审阅差异。"
+  },
+  "analogy": {
+    "en": "A detective's case file. During the investigation she scribbles everything: every lead, every guess, every name. On Sunday she sits down with the file and the evidence log, crosses out the leads that were disproved, merges three notes about the same witness into one, and writes a one-page summary that goes on top of the folder. On Monday the summary is what she reads first; the detailed notes stay in the folder until a lead needs them. The Sunday review is dreaming. The one-page summary is `MEMORY.md`.",
+    "zh": "想象一位侦探的案卷。调查期间她什么都记：每条线索、每个猜测、每个名字。到了周日，她拿着案卷和证据记录坐下来，划掉已被推翻的线索，把关于同一位证人的三条笔记合成一条，再写一页摘要放在卷宗最上面。周一她第一个读的就是这页摘要；详细笔记留在卷宗里，等某条线索需要时再翻。周日的复盘就是“做梦”，那一页摘要就是 `MEMORY.md`。"
+  },
+  "analogyBreaks": {
+    "en": "The detective remembers why she wrote each note and notices when one feels off; Claude has only the note, and reads a stale one as current. And she does the Sunday review out of habit. Claude Code does not do it at all unless you run it.",
+    "zh": "侦探记得自己为什么写下每条笔记，也会察觉哪条不对劲；Claude 只有笔记本身，会把过时的笔记当成现状来读。另外，侦探周日复盘是出于习惯；而在 Claude Code 里，除非你去运行，它根本不会做这一步。"
+  },
+  "timeline": [
+    {
+      "date": "2023-03",
+      "en": "Reflexion: agents write verbal lessons from failures into an episodic memory that later attempts read. The research ancestor of auto memory.",
+      "zh": "Reflexion：智能体把失败中的文字教训写进情景记忆，后续尝试会读取。这是自动记忆在研究上的前身。",
+      "src": "https://arxiv.org/abs/2303.11366"
+    },
+    {
+      "date": "2025-09-29",
+      "en": "Context engineering post: structured note-taking outside the window. In Pokémon, Claude kept tallies, maps and strategy notes across thousands of steps without being told to.",
+      "zh": "上下文工程文章：在上下文窗口之外做结构化笔记。在宝可梦游戏里，Claude 在没人要求的情况下，跨越数千步保存了计数、地图和策略笔记。",
+      "src": "https://www.anthropic.com/research/effective-context-engineering-for-ai-agents"
+    },
+    {
+      "date": "2025-12-15",
+      "ver": "2.0.70",
+      "en": "The # quick-memory shortcut is removed: tell Claude to edit CLAUDE.md instead. Memory stops being something you type line by line.",
+      "zh": "移除 # 快速记忆快捷键：改为让 Claude 去编辑 CLAUDE.md。记忆不再是你一行一行手动输入的东西。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-02-06",
+      "ver": "2.1.33",
+      "en": "Subagents get persistent memory through a memory frontmatter field, with user, project or local scope.",
+      "zh": "子智能体通过 memory 前置字段获得持久记忆，可选用户级、项目级或本地范围。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-02-25",
+      "ver": "2.1.59",
+      "en": "Auto memory: Claude saves useful context by itself, managed with /memory. The index loads at session start, cut at 200 lines.",
+      "zh": "自动记忆：Claude 自己保存有用的上下文，用 /memory 管理。索引在会话开始时加载，在 200 行处截断。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-02-28",
+      "ver": "2.1.63",
+      "en": "Auto memory is shared across git worktrees of the same repository.",
+      "zh": "同一仓库的多个 git 工作树共享自动记忆。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-03-11",
+      "ver": "2.1.74",
+      "en": "autoMemoryDirectory setting: put the memory folder where you want it.",
+      "zh": "新增 autoMemoryDirectory 设置：记忆文件夹可以放在你想放的位置。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-03-24",
+      "ver": "2.1.83",
+      "en": "MEMORY.md is also cut at 25KB, not only at 200 lines, so long lines cannot slip past the limit.",
+      "zh": "MEMORY.md 除了 200 行之外，还在 25KB 处截断，长行也无法绕过上限。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-06-22",
+      "ver": "2.1.186",
+      "en": "Claude is reminded to compact MEMORY.md when it nears the limit: the first built-in push toward consolidation.",
+      "zh": "当 MEMORY.md 接近上限时，会提醒 Claude 精简它：这是第一个推动整理的内置机制。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-07-14",
+      "ver": "2.1.210",
+      "en": "A write that leaves MEMORY.md over its limit returns an explicit error instead of truncating silently.",
+      "zh": "导致 MEMORY.md 超限的写入会返回明确的错误，而不是悄悄截断。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-07-24",
+      "en": "Claude 5 context-engineering post lists the retired rule: memory in CLAUDE.md files, replaced by auto-memory.",
+      "zh": "Claude 5 上下文工程文章把“记忆写在 CLAUDE.md 里”列为已淘汰的规则，取而代之的是自动记忆。",
+      "src": "https://claude.dev/blog/the-new-rules-of-context-engineering-for-claude-5-generation-models/"
+    },
+    {
+      "date": "2026-11-06",
+      "en": "Components of agent memory: four layers, and dreaming as an offline pass that fixes, writes and promotes notes. Tested on Managed Agents.",
+      "zh": "《智能体记忆的组成》：四层结构，以及“做梦”这种修正、补写和提升笔记的离线整理。在 Managed Agents 上测试。",
+      "src": "https://www.anthropic.com/research/components-of-agent-memory"
+    }
+  ],
+  "doNow": [
+    {
+      "title": { "en": "Read what Claude remembers about you", "zh": "看看 Claude 记住了你什么" },
+      "body": {
+        "en": "Open the memory files for this project. Read `MEMORY.md` line by line: anything wrong, stale or surprising is a note that every session currently trusts.",
+        "zh": "打开这个项目的记忆文件。逐行读 `MEMORY.md`：任何错误的、过时的或让你意外的内容，都是目前每个会话都在信任的笔记。"
+      },
+      "code": "/memory"
+    },
+    {
+      "title": { "en": "Run your own dream", "zh": "自己跑一次“做梦”" },
+      "body": {
+        "en": "There is no built-in step in Claude Code, so this prompt is the pass. Review the diff before accepting it: your review is the outside signal.",
+        "zh": "Claude Code 没有内置这一步，所以这条提示词就是整理本身。接受之前先审阅差异：你的审阅就是外部信号。"
+      },
+      "code": "Consolidate this project's auto memory. Reread every file in the memory folder against the current repo and our recent sessions. Merge duplicates, delete anything stale or that the code already says, fix anything that is wrong, and add a date to anything that can change. Keep MEMORY.md to one line per note. Show me the full diff and the reason for each change before writing anything.",
+      "codeZh": "整理这个项目的自动记忆。对照当前仓库和我们最近的会话，重读记忆文件夹里的每个文件。合并重复的，删掉过时的或代码里已经写明的，修正错误的，给可能变化的内容加上日期。让 MEMORY.md 保持每条笔记一行。在写入任何东西之前，先给我看完整的差异，以及每处改动的理由。"
+    },
+    {
+      "title": { "en": "Tell memory what it is for", "zh": "告诉记忆它是干什么用的" },
+      "body": {
+        "en": "A purpose works better than rules about what to record. Put it in CLAUDE.md so every session reads it.",
+        "zh": "说明用途，比规定“记录什么”效果更好。把它写进 CLAUDE.md，让每个会话都能读到。"
+      },
+      "code": "Add a short section to CLAUDE.md called Memory. It should say that memory in this project is for things the repo cannot tell a new session: my quality bar and corrections, decisions and their reasons, and where external resources live. It should say never to store secrets or anything derivable from the code. Keep it under six lines and show me the diff.",
+      "codeZh": "在 CLAUDE.md 里加一小节，标题叫“记忆”。写明这个项目的记忆用来保存仓库告诉不了新会话的东西：我的质量标准和纠正意见、各种决定及其理由、外部资源放在哪里。写明永远不要存密钥，也不要存能从代码推出来的东西。控制在六行以内，给我看差异。"
+    },
+    {
+      "title": { "en": "Give a subagent its own memory", "zh": "给子智能体它自己的记忆" },
+      "body": {
+        "en": "Add one frontmatter line to an agent you already use. With user scope it keeps one memory across all your repos, so review patterns accumulate instead of resetting.",
+        "zh": "在你已经在用的某个智能体里加一行前置字段。用户级范围会让它在你所有仓库之间共用一份记忆，审查经验就会积累，而不是每次清零。"
+      },
+      "code": "---\nname: code-reviewer\ndescription: Reviews code for quality, security and maintainability after changes\nmemory: user\n---"
+    },
+    {
+      "title": { "en": "Test it from a fresh session", "zh": "用一个全新会话来检验" },
+      "body": {
+        "en": "Memory works only if a new session behaves differently. Ask before it reads any file, then check the answer against what you told it.",
+        "zh": "只有新会话的表现变了，记忆才算起作用。在它读任何文件之前先问，再拿答案和你之前说过的话对照。"
+      },
+      "code": "Without opening any files, tell me what you already know about this project's quality bar and how I like you to work, and which memory note each point came from.",
+      "codeZh": "不要打开任何文件，告诉我你已经知道的关于这个项目质量标准、以及我希望你怎样工作的信息，并说明每一点来自哪条记忆笔记。"
+    }
+  ],
+  "yours": {
+    "project": "aiimplementation",
+    "en": "Until today, this project's memory folder, `~/.claude/projects/C--Users-Peter-HP-git-aiimplementation/memory/`, was empty. ds had told Claude more than once that the content was too shallow, and none of it was saved, so each new session met the same bar for the first time. The first note, `feedback-depth-bar.md`, now records the bar and the reason, and `MEMORY.md` points to it. palantirtutuor's memory folder is still empty. Four other folders do have memory: CogniBloom, the Databricks GenAI notes, `~/git` itself and your home folder.\n\nYour global setup already contains a learning system on paper. `~/.claude/skills/continuous-learning/` is meant to extract reusable patterns into `~/.claude/skills/learned/` from a Stop hook. But that hook is defined only in `~/.claude/hooks/hooks.json`, while `~/.claude/settings.json` holds just your model, effort level and update channel, and Claude Code reads hooks from settings files and plugins. The `learned/` folder does not exist, which is consistent with the hook never having run. Auto memory is the version of that idea that is actually running; the consolidation prompt on this page is the missing dream step.",
+    "zh": "直到今天，这个项目的记忆文件夹 `~/.claude/projects/C--Users-Peter-HP-git-aiimplementation/memory/` 还是空的。ds 不止一次告诉 Claude 内容太浅，却一条都没被保存下来，所以每个新会话都是第一次碰到这个标准。第一条笔记 `feedback-depth-bar.md` 现在记录了这个标准和原因，`MEMORY.md` 指向它。palantirtutuor 的记忆文件夹仍然是空的。另外四个文件夹确实有记忆：CogniBloom、Databricks GenAI 笔记、`~/git` 本身，以及你的主目录。\n\n你的全局设置里其实已经有一套“纸面上的”学习系统。`~/.claude/skills/continuous-learning/` 本来要通过一个 Stop 钩子，把可复用的模式提取到 `~/.claude/skills/learned/`。但这个钩子只定义在 `~/.claude/hooks/hooks.json` 里，而 `~/.claude/settings.json` 只有你的模型、推理强度和更新渠道三项设置；Claude Code 是从设置文件和插件里读取钩子的。`learned/` 文件夹并不存在，这和“这个钩子从未运行过”是吻合的。自动记忆是这个想法中真正在运行的版本；本页的整理提示词，就是缺失的“做梦”那一步。"
+  },
+  "check": [
+    {
+      "q": {
+        "en": "Why does only the first 200 lines or 25KB of MEMORY.md load, instead of all your notes?",
+        "zh": "为什么只加载 MEMORY.md 的前 200 行或 25KB，而不是加载你的全部笔记？"
+      },
+      "a": {
+        "en": "Injected text costs tokens on every request and dilutes adherence. The index holds one-line pointers; the detail stays in topic files that load only when Claude opens them.",
+        "zh": "注入的文本每次请求都要花 token，还会稀释指令遵循度。索引只放一行一个的指针；细节留在主题文件里，只在 Claude 打开时才加载。"
+      }
+    },
+    {
+      "q": {
+        "en": "A note says the deploy command is npm run deploy:prod, but the script was renamed. What happens, and what catches it?",
+        "zh": "一条笔记说部署命令是 npm run deploy:prod，但这个脚本已经改名了。会发生什么？什么能发现它？"
+      },
+      "a": {
+        "en": "Claude trusts the note in every session and keeps hitting the error or working around it. Only a check against reality catches it: a consolidation pass that rereads notes against the repo, or a failure you trace back to the note. Dating such notes makes them easy to suspect.",
+        "zh": "Claude 每个会话都会信任这条笔记，反复碰到错误或绕开它。只有对照现实的检查才能发现：一次对照仓库重读笔记的整理，或者你从某次失败追查到这条笔记。给这类笔记标上日期，会让它们更容易被怀疑。"
+      }
+    },
+    {
+      "q": {
+        "en": "Why did a rule like “record only failures” hurt the stronger models on CL-Bench?",
+        "zh": "为什么“只记录失败”这类规则在 CL-Bench 上反而拖累了更强的模型？"
+      },
+      "a": {
+        "en": "It limited what they could save. Stronger models chose better notes when told what memory is for than when given fixed rules about what to write.",
+        "zh": "它限制了模型能保存的内容。更强的模型在被告知记忆的用途时，比在被规定“写什么”时选出的笔记更好。"
+      }
+    },
+    {
+      "q": {
+        "en": "Is dreaming a Claude Code feature?",
+        "zh": "“做梦”是 Claude Code 的功能吗？"
+      },
+      "a": {
+        "en": "No. Anthropic's dreaming experiments ran on Claude Managed Agents. In Claude Code the nearest built-in behavior is the reminder to compact MEMORY.md near its limit. You run the consolidation pass yourself, with a prompt.",
+        "zh": "不是。Anthropic 的做梦实验运行在 Claude Managed Agents 上。Claude Code 里最接近的内置行为，是在 MEMORY.md 接近上限时提醒精简。整理这一步需要你自己用提示词来运行。"
+      }
+    },
+    {
+      "q": {
+        "en": "Why does the consolidation pass need the transcripts and not just the notes?",
+        "zh": "为什么整理需要对话记录，而不只是笔记本身？"
+      },
+      "a": {
+        "en": "A note can be corrected only against evidence of what actually happened. Rereading a note against itself is the same intrinsic self-correction that fails without an outside signal.",
+        "zh": "一条笔记只能对照“真正发生了什么”的证据来纠正。拿笔记对照笔记本身，就是那种没有外部信号就会失败的内在自我纠正。"
+      }
+    }
+  ],
+  "sources": [
+    { "t": "Claude Code docs: memory and auto memory", "u": "https://code.claude.com/docs/en/memory", "k": "docs" },
+    { "t": "Claude Code docs: subagents, persistent memory", "u": "https://code.claude.com/docs/en/sub-agents", "k": "docs" },
+    { "t": "The components of agent memory (2026-11-06)", "u": "https://www.anthropic.com/research/components-of-agent-memory", "k": "post" },
+    { "t": "Effective context engineering for AI agents (2025-09-29)", "u": "https://www.anthropic.com/research/effective-context-engineering-for-ai-agents", "k": "post" },
+    { "t": "The new rules of context engineering for Claude 5 generation models (2026-07-24)", "u": "https://claude.dev/blog/the-new-rules-of-context-engineering-for-claude-5-generation-models/", "k": "blog" },
+    { "t": "Effective harnesses for long-running agents (2025-11-26)", "u": "https://www.anthropic.com/research/effective-harnesses-for-long-running-agents", "k": "post" },
+    { "t": "Reflexion: Language Agents with Verbal Reinforcement Learning (2023-03)", "u": "https://arxiv.org/abs/2303.11366", "k": "paper" },
+    { "t": "Claude Code CHANGELOG (2.0.70, 2.1.33, 2.1.59, 2.1.63, 2.1.74, 2.1.83, 2.1.186, 2.1.210)", "u": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md", "k": "changelog" }
+  ],
+  "related": ["improvement-loop", "self-improving-skills", "apply-it"]
+}

@@ -1,0 +1,322 @@
+{
+  "id": "self-improving-skills",
+  "order": 3,
+  "title": {
+    "en": "Skills that improve themselves",
+    "zh": "会自我改进的技能"
+  },
+  "hook": {
+    "en": "A skill is a procedure written down once and reused every time it triggers. Rewriting it from its own failures makes it better, but only if you judge the rewrite on cases it was not rewritten from.",
+    "zh": "技能是一份写下一次、每次触发都复用的流程。根据它自己的失败去改写它能让它变好，但前提是你用它没有据此改写过的用例来评判改写结果。"
+  },
+  "readMinutes": 13,
+  "lastChecked": "2026-12-12",
+  "numbers": [
+    {
+      "value": "5 of 6",
+      "label": {
+        "en": "public Anthropic skills triggered more reliably after skill-creator optimized their descriptions",
+        "zh": "个 Anthropic 公开技能在 skill-creator 优化描述后触发得更可靠"
+      },
+      "src": "https://claude.com/blog/improving-skill-creator-test-measure-and-refine-agent-skills"
+    },
+    {
+      "value": "250 → 1,536",
+      "label": {
+        "en": "characters a skill's description may use in the listing (v2.1.86, then v2.1.105); beyond that it is cut",
+        "zh": "个字符：技能描述在列表中可占用的上限（v2.1.86 设为 250，v2.1.105 提高到 1,536），超出部分被截断"
+      },
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "value": "2%",
+      "label": {
+        "en": "of the context window is the whole budget for the skills listing, shared by every installed skill (v2.1.32)",
+        "zh": "的上下文窗口是整个技能列表的预算，由所有已安装技能共享（v2.1.32）"
+      },
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "value": "3.3×",
+      "label": {
+        "en": "more unique items for Voyager, whose GPT-4 agent kept a library of self-verified code skills, than the prior best agent",
+        "zh": "Voyager 获得的独特物品数量是此前最佳智能体的 3.3 倍；它的 GPT-4 智能体维护着一个经过自我验证的代码技能库"
+      },
+      "src": "https://arxiv.org/abs/2305.16291"
+    }
+  ],
+  "plain": {
+    "en": "A skill is a folder with a SKILL.md file: a name, a description of when to use it, and the steps. At startup Claude sees only the names and descriptions. When a task matches a description, Claude opens the file and follows it. So a skill is the cheapest way to make a lesson permanent: fix a procedure once, and every future run that triggers it gets the fix.\n\nThat is also why skills are where self-improvement feels most natural. A session goes wrong, you or Claude find the step that failed, and the step gets rewritten. Next time the skill runs, the failure should not happen again.\n\nThe catch is that a skill can get worse while looking better. A rewrite that fixes today's failure can break three cases that used to work, or can trigger on tasks it should ignore. Anthropic's answer, built into skill-creator since March 2026, is to treat a skill like code: give it test prompts with a description of good output, run them with and without the skill, compare versions blind, and keep a change only if the numbers say so.\n\nOne rule makes this honest. The cases you rewrite from are not the cases you judge on. If a skill is tuned until it passes the exact prompts that exposed its bugs, you have measured memory, not improvement.",
+    "zh": "技能就是一个包含 SKILL.md 文件的文件夹：一个名字、一段说明何时使用它的描述，以及具体步骤。启动时 Claude 只看到名字和描述。当任务与某个描述匹配时，Claude 才打开文件并照着做。所以技能是把一次教训变成永久规则的最便宜方式：流程修好一次，之后每次触发它的运行都能得到这个修复。\n\n这也是为什么技能是自我改进最自然发生的地方。一次会话出了错，你或 Claude 找到失败的那一步，把这一步改写。下次技能运行时，同样的失败就不应该再出现。\n\n问题在于，技能可能在看起来变好的同时变差。一次修好今天失败的改写，可能弄坏三个原本正常的用例，或者让它在不该触发的任务上触发。Anthropic 的答案（自 2026 年 3 月起内置于 skill-creator）是把技能当作代码对待：给它测试提示词和“好的输出应该是什么样”的描述，分别在有技能和没有技能的情况下运行，盲测比较不同版本，只有数字支持时才保留改动。\n\n有一条规则能让这个过程保持诚实：用来改写的用例，不能同时是用来评判的用例。如果一个技能被调到恰好能通过暴露它缺陷的那几个提示词，你测到的是记忆，不是改进。"
+  },
+  "inside": {
+    "en": "**1. What loads, and when.** Skills use progressive disclosure, described in the Agent Skills post of 2025-10-16:\n\n| Level | What Claude sees | When | Cost |\n|---|---|---|---|\n| 1. Listing | `name` + `description` (+ `when_to_use`) | every session, at startup | shares a budget of 2% of the context window with all other skills (v2.1.32) |\n| 2. SKILL.md | the full instructions | when a task matches the description | the file's length, once |\n| 3. Bundled files | scripts, references, templates | when SKILL.md points to them | only what is opened |\n\nThe description is the trigger. Since v2.1.105 the listing keeps up to 1,536 characters of `description` plus `when_to_use`; v2.1.86 had capped it at 250, and Claude Code now warns at startup when a description is cut. A skill that never triggers is a skill whose description is wrong, however good its body is.\n\n**2. Two different things can improve.** People mix them up:\n\n- **Triggering**: does the skill load for the tasks it should, and stay out of the ones it should not? This is a classification problem on the description.\n- **Execution**: once loaded, does following it produce good output? This is a quality problem on the body.\n\nskill-creator measures both separately. Description optimization tests prompts that should and should not trigger, and rewrites the description to cut false and missed triggers. Anthropic reports it improved triggering on 5 of its 6 public skills.\n\n**3. The eval loop in skill-creator** (post of 2026-03-03):\n\n1. Write evals: a test prompt plus a description of what good output looks like (and files if the task needs them).\n2. Run each eval in a clean-context agent, in parallel, so one run cannot leak into another.\n3. Benchmark mode records pass rate, elapsed time and tokens per version.\n4. A blind comparator agent judges two outputs without knowing which is which: new version against old, or skill against no skill.\n5. Read the failures, rewrite the skill, and run the same suite again.\n\nThe skill-against-no-skill comparison matters more than it looks. The post notes that \"capability uplift\" skills, the ones that teach the model something it could not do, can become obsolete as models improve. When the no-skill baseline catches up, the skill is now only cost.\n\n**4. Rewrite from failures, judge on held-out cases.** The tools-for-agents post (2025-09-11) used the same loop for tool descriptions: Claude read eval transcripts, proposed refactors, and the results were checked on a held-out test set so the tools were not overfitted to the training evals. Apply that split to skills:\n\n| Set | Used for | Rule |\n|---|---|---|\n| Training cases | reading failures and writing the fix | may grow every week from real failures |\n| Held-out cases | deciding whether the fix is kept | never shown to the rewriter; refreshed rarely |\n| Regression cases | things that already work | must stay at or near 100% |\n\n**5. The ancestors.** Voyager (2023) is the clearest early version: an agent in Minecraft wrote code skills, verified them against the environment and its own check, and stored only those that passed in a library it reused. It collected 3.3 times more unique items than the prior best agent. The lesson that carried over is the gate: a skill enters the library only after it passes a check.\n\n**6. Tools around it in Claude Code.** `/skill-doctor` (v2.1.261, 2026-09-04) shows unused skills and what each costs in context. `claude plugin eval` (v2.1.269, 2026-09-11) runs a plugin's eval suite. Since v2.1.286, if a skill named `verify` exists, Claude is told to run it before committing, so a verify skill is one skill whose quality directly gates every change.",
+    "zh": "**1. 加载什么，何时加载。** 技能采用渐进式披露，见 2025-10-16 的 Agent Skills 文章：\n\n| 层级 | Claude 看到什么 | 何时 | 成本 |\n|---|---|---|---|\n| 1. 列表 | `name` + `description`（+ `when_to_use`） | 每次会话启动时 | 与所有其他技能共享上下文窗口 2% 的预算（v2.1.32） |\n| 2. SKILL.md | 完整指令 | 任务与描述匹配时 | 文件长度，一次 |\n| 3. 附带文件 | 脚本、参考资料、模板 | SKILL.md 指向它们时 | 只算被打开的部分 |\n\n描述就是触发器。自 v2.1.105 起，列表最多保留 `description` 加 `when_to_use` 共 1,536 个字符；v2.1.86 时上限是 250，现在 Claude Code 在描述被截断时会在启动时警告。一个从不触发的技能，就是描述写错了的技能，不管它的正文多好。\n\n**2. 有两样不同的东西可以改进。** 人们常把它们混为一谈：\n\n- **触发**：技能是否在该加载的任务上加载、在不该加载的任务上保持沉默？这是针对描述的分类问题。\n- **执行**：加载之后，照着做能否产出好的结果？这是针对正文的质量问题。\n\nskill-creator 分别衡量两者。描述优化会测试应当触发和不应触发的提示词，并改写描述以减少误触发和漏触发。Anthropic 报告说，这让它 6 个公开技能中的 5 个触发得更好。\n\n**3. skill-creator 里的评测循环**（2026-03-03 文章）：\n\n1. 写评测：一个测试提示词，加上“好的输出是什么样”的描述（任务需要时附上文件）。\n2. 每个评测在一个干净上下文的智能体里并行运行，避免一次运行渗透到另一次。\n3. 基准模式记录每个版本的通过率、耗时和 token 用量。\n4. 盲测比较智能体在不知道哪个是哪个的情况下评判两份输出：新版本对旧版本，或有技能对无技能。\n5. 阅读失败用例，改写技能，再跑同一套评测。\n\n“有技能对无技能”的比较比看上去更重要。文章指出，“能力提升”类技能（教模型做它原本做不到的事）可能随着模型进步而过时。当无技能的基线追上来时，这个技能就只剩成本了。\n\n**4. 从失败中改写，用保留集评判。** 为智能体写工具的文章（2025-09-11）对工具描述用了同样的循环：Claude 阅读评测记录、提出重构，结果在一个保留测试集上检查，以免工具过拟合训练评测。把这个划分用到技能上：\n\n| 集合 | 用途 | 规则 |\n|---|---|---|\n| 训练用例 | 阅读失败、写出修复 | 可以每周根据真实失败扩充 |\n| 保留用例 | 决定修复是否保留 | 从不给改写者看；很少更新 |\n| 回归用例 | 已经正常工作的东西 | 必须保持在或接近 100% |\n\n**5. 先驱。** Voyager（2023）是最清晰的早期版本：一个在 Minecraft 里的智能体编写代码技能，用环境反馈和自身检查来验证，只把通过的技能存进它反复使用的技能库。它收集到的独特物品是此前最佳智能体的 3.3 倍。延续下来的教训是那道闸门：技能只有通过检查才能进入技能库。\n\n**6. Claude Code 中的配套工具。** `/skill-doctor`（v2.1.261，2026-09-04）显示未使用的技能以及每个技能占用的上下文。`claude plugin eval`（v2.1.269，2026-09-11）运行一个插件的评测套件。自 v2.1.286 起，如果存在名为 `verify` 的技能，Claude 会被要求在提交前运行它，所以 verify 技能是一个质量直接决定每次改动能否通过的技能。"
+  },
+  "why": {
+    "en": "Why put procedures in skills rather than in CLAUDE.md or the system prompt? Because of cost and blast radius. CLAUDE.md loads in every session; a skill's body loads only when it is needed. Claude Code's own system prompt for Claude 5 models was cut by more than 80%, and part of the cut was moving verify and code review out into skills, so the instructions exist without paying for them on every turn.\n\nWhy measure instead of trusting the rewrite? Because a skill is shared state. A bad edit to a skill does not fail once; it fails on every future task that triggers it, often silently, because the person who runs it later does not know it changed. That is the same reason code has tests. skill-creator's benchmark mode and blind comparator exist so that a skill change is accepted on evidence, the way a code change is.\n\nWhy blind comparison? A model judging its own new version has every reason to prefer it: it wrote it, the rewrite addresses the failures it just read, and the new text reads as more careful. Hiding which output came from which version removes that bias. It is the same idea as the verification post's rule that a change may not edit the check that judges it.\n\nWhy compare against no skill at all? Because models improve underneath your skills. Anthropic says outright that capability-uplift skills can become obsolete. Without a no-skill baseline you would keep paying context and attention for a procedure the model now does better on its own, and you would never notice.\n\nWhy is fully automatic skill rewriting still not the default? The Agent Skills post names agents creating, editing and evaluating their own skills as a hope for the future, not a shipped feature. The careful version that exists in practice, Warp's improver skill, proposes edits to a base skill from human feedback, and the edits go through pull-request review. The loop is automatic up to the merge; a person owns the merge.",
+    "zh": "为什么把流程放进技能，而不是 CLAUDE.md 或系统提示词？因为成本和影响范围。CLAUDE.md 每次会话都加载；技能的正文只在需要时加载。Claude Code 为 Claude 5 代模型把自己的系统提示词删掉了 80% 以上，其中一部分就是把 verify 和代码审查移进技能，这样指令依然存在，却不必每一轮都为它付费。\n\n为什么要测量，而不是相信改写？因为技能是共享状态。对技能的一次糟糕修改不会只失败一次；它会在之后每一个触发它的任务上失败，而且往往悄无声息，因为后来运行它的人不知道它被改过。这和代码要有测试是同一个理由。skill-creator 的基准模式和盲测比较存在的意义，就是让技能改动像代码改动一样，凭证据被接受。\n\n为什么要盲测比较？让模型评判自己写的新版本，它有充分的理由偏爱新版：是它写的，改写针对的正是它刚读过的失败，新文本读起来也更“周到”。隐藏哪份输出来自哪个版本，就消除了这种偏见。这和验证文章里“改动不能修改评判它的检查”是同一个思路。\n\n为什么要和完全不用技能做比较？因为模型在你的技能下面不断变强。Anthropic 直接指出，能力提升类技能可能会过时。没有无技能基线，你会继续为一个模型现在自己就能做得更好的流程支付上下文和注意力，而且永远不会察觉。\n\n为什么全自动改写技能仍然不是默认做法？Agent Skills 文章把“智能体创建、编辑并评估自己的技能”列为对未来的期望，而不是已发布的功能。实践中存在的谨慎版本是 Warp 的 improver 技能：它根据人类反馈提出对基础技能的修改，修改要经过 PR 审查。循环在合并之前是自动的；合并由人负责。"
+  },
+  "rule": {
+    "en": "Change a skill only on evidence: rewrite it from real failures, keep the rewrite only if it wins a blind comparison on held-out cases it never saw, and recheck it against no skill at all after every model upgrade.",
+    "zh": "只凭证据改技能：根据真实失败改写，只有当改写在它从未见过的保留用例上赢得盲测比较时才保留，并在每次模型升级后重新和“不用技能”做对比。"
+  },
+  "trap": {
+    "en": "The trap is the self-graded rewrite. A session goes badly, Claude says \"I've updated the skill so this won't happen again\", and the new version is judged by rerunning the very prompt that failed. It passes, so it looks fixed.\n\nIt happens because the fastest feedback is the case you are looking at, and a rewrite aimed at that case will almost always pass it. Meanwhile the description may have grown broader and now triggers on unrelated tasks, or a new step quietly breaks an older case. Nobody notices because no one reran the other cases.\n\nA second form of the trap is the skill nobody calls. A long, careful body behind a vague description never loads, and the improvement work is invisible because the skill never runs.\n\nInstead, keep three sets of cases: training, held out, regression. Rewrite from the first, decide on the second, and refuse any change that lowers the third. Test triggering separately with prompts that should and should not load the skill.",
+    "zh": "陷阱是“自己给自己打分”的改写。一次会话出了问题，Claude 说“我已经更新了技能，下次不会再这样”，然后用当初失败的那个提示词重跑一遍来评判新版本。它通过了，于是看起来修好了。\n\n这之所以发生，是因为最快的反馈就是你眼前这个用例，而针对这个用例的改写几乎总能通过它。与此同时，描述可能变得更宽泛，开始在无关任务上触发；或者新加的一步悄悄弄坏了一个旧用例。没人发现，因为没人重跑其他用例。\n\n这个陷阱的第二种形态是没人调用的技能。一个模糊描述背后藏着长而周到的正文，它从不加载，改进工作也就看不见，因为技能从来没跑过。\n\n正确做法是保留三组用例：训练、保留、回归。从第一组改写，用第二组决定，任何让第三组下降的改动都拒绝。再用“应当触发”和“不应触发”的提示词单独测试触发。"
+  },
+  "analogy": {
+    "en": "A skill is a recipe card in a busy restaurant kitchen. When a dish comes back, the chef rewrites the card. A good kitchen does not judge the new card by cooking only the dish that came back. It has a tasting panel that has not seen the change taste it blind next to the old version, and it still cooks the dishes that never had complaints, to make sure they did not get worse. And now and then it checks whether the new line cooks can make the dish without the card at all.",
+    "zh": "技能就像繁忙餐厅后厨里的一张菜谱卡。一道菜被退回来，主厨就改写这张卡。好的厨房不会只做那道被退回的菜来评判新卡片。它会让一个没看过改动的品鉴小组，把新旧版本放在一起盲尝；它也会继续做那些从未被投诉的菜，确认它们没有变差。并且时不时检查一下，新来的厨师是不是已经不看卡片也能做好这道菜。"
+  },
+  "analogyBreaks": {
+    "en": "A cook reads the card the same way every time. A model reads a skill differently from one run to the next, so one tasting proves little: you need several runs per case, and the card's title (the description) decides whether it is read at all.",
+    "zh": "厨师每次读卡片的方式都一样。模型每次运行读技能的方式都可能不同，所以一次品尝说明不了什么：每个用例都要跑几次；而且卡片的标题（描述）决定了它会不会被读到。"
+  },
+  "timeline": [
+    {
+      "date": "2023-05-25",
+      "en": "Voyager: a GPT-4 agent in Minecraft writes code skills, checks each against the game and a self-verification prompt, and stores only skills that pass in a reusable library.",
+      "zh": "Voyager：一个在 Minecraft 中的 GPT-4 智能体编写代码技能，用游戏反馈和自我验证提示检查每一个，只把通过的技能存入可复用的技能库。",
+      "src": "https://arxiv.org/abs/2305.16291"
+    },
+    {
+      "date": "2025-09-11",
+      "en": "Writing tools for agents, with agents: Claude reads eval transcripts and refactors its own tools; results are checked on held-out sets to avoid overfitting the training evals.",
+      "zh": "《与智能体一起为智能体写工具》：Claude 阅读评测记录并重构自己的工具；结果在保留集上检查，以免过拟合训练评测。",
+      "src": "https://www.anthropic.com/research/writing-tools-for-agents"
+    },
+    {
+      "date": "2025-10-16",
+      "ver": "2.0.20",
+      "en": "Claude Code adds support for Skills. The same day, the Agent Skills post describes progressive disclosure and names agents that create and evaluate their own skills as a future hope.",
+      "zh": "Claude Code 开始支持技能。同一天，Agent Skills 文章介绍了渐进式披露，并把“能创建和评估自己技能的智能体”列为对未来的期望。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-01-07",
+      "ver": "2.1.0",
+      "en": "Skills can run in a forked context (`context: fork`) and name an agent, so a skill's work no longer fills the main conversation.",
+      "zh": "技能可以在分叉的上下文中运行（`context: fork`）并指定一个智能体，技能的工作不再挤占主对话。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-02-05",
+      "ver": "2.1.32",
+      "en": "The skills listing gets a budget of 2% of the context window, shared by every installed skill.",
+      "zh": "技能列表获得上下文窗口 2% 的预算，由所有已安装技能共享。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-03-03",
+      "en": "skill-creator gains evals, a benchmark mode (pass rate, time, tokens), parallel clean-context runs and blind A/B comparators. Description optimization improves triggering on 5 of 6 public skills.",
+      "zh": "skill-creator 加入评测、基准模式（通过率、耗时、token）、干净上下文的并行运行和盲测 A/B 比较。描述优化让 6 个公开技能中的 5 个触发得更好。",
+      "src": "https://claude.com/blog/improving-skill-creator-test-measure-and-refine-agent-skills"
+    },
+    {
+      "date": "2026-03-27",
+      "ver": "2.1.86",
+      "en": "Skill descriptions in the listing are capped at 250 characters.",
+      "zh": "技能描述在列表中的长度上限设为 250 个字符。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-04-13",
+      "ver": "2.1.105",
+      "en": "The cap rises to 1,536 characters, and Claude Code warns at startup when a description is cut.",
+      "zh": "上限提高到 1,536 个字符，描述被截断时 Claude Code 会在启动时警告。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-09-04",
+      "ver": "2.1.261",
+      "en": "`/skill-doctor` shows skills that are never used and what each one costs in context.",
+      "zh": "`/skill-doctor` 显示从未被使用的技能，以及每个技能占用多少上下文。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-09-11",
+      "ver": "2.1.269",
+      "en": "`claude plugin eval` runs a plugin's eval suite, so skills shipped in plugins can be tested like code.",
+      "zh": "`claude plugin eval` 运行插件的评测套件，插件里的技能可以像代码一样被测试。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-09-30",
+      "ver": "2.1.286",
+      "en": "If a skill named `verify` exists, Claude is told to run it before committing (not for docs-only or tests-only commits). One skill now gates every change.",
+      "zh": "如果存在名为 `verify` 的技能，Claude 会被要求在提交前运行它（纯文档或纯测试提交除外）。一个技能从此把关每一次改动。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    }
+  ],
+  "doNow": [
+    {
+      "title": {
+        "en": "Find the skills that never run",
+        "zh": "找出从不运行的技能"
+      },
+      "body": {
+        "en": "Start with what you have. `/skill-doctor` lists unused skills and their context cost. A skill that never triggers has a description problem before it has a body problem.",
+        "zh": "从你已有的开始。`/skill-doctor` 列出未使用的技能及其上下文成本。一个从不触发的技能，先是描述有问题，然后才轮到正文。"
+      },
+      "code": "/skill-doctor"
+    },
+    {
+      "title": {
+        "en": "Write evals for one skill from real failures",
+        "zh": "用真实失败为一个技能写评测"
+      },
+      "body": {
+        "en": "Pick the skill you rely on most. Turn real sessions where it went wrong into test prompts, and split them before anyone rewrites anything.",
+        "zh": "挑你最依赖的那个技能。把它出过错的真实会话变成测试提示词，并在任何人改写之前先把它们分组。"
+      },
+      "code": "Use skill-creator on my verify skill. From my recent sessions in this repo, collect 12 real tasks where the skill should run and 6 where it should not. For each, write the prompt and what good output looks like. Put 8 of the should-run tasks in evals/train, the other 4 in evals/holdout, and the 6 should-not tasks in evals/trigger-negative. Do not change the skill yet. Show me the files.",
+      "codeZh": "对我的 verify 技能使用 skill-creator。从我在这个仓库最近的会话中，收集 12 个这个技能应当运行的真实任务和 6 个不应运行的任务。每个都写出提示词和好的输出应该是什么样。把 8 个应运行的任务放进 evals/train，另外 4 个放进 evals/holdout，6 个不应运行的放进 evals/trigger-negative。先不要改技能。把文件给我看。"
+    },
+    {
+      "title": {
+        "en": "Get a baseline, including no skill at all",
+        "zh": "先拿到基线，包括完全不用技能"
+      },
+      "body": {
+        "en": "Before improving anything, know where you stand, and whether the skill earns its context.",
+        "zh": "改进任何东西之前，先知道自己在哪里，以及这个技能是否配得上它占用的上下文。"
+      },
+      "code": "Run skill-creator's benchmark on evals/train and evals/holdout with the current verify skill and with no skill. Report pass rate, time and tokens for each, and the trigger accuracy on evals/trigger-negative. Run each case 3 times.",
+      "codeZh": "用 skill-creator 的基准模式，分别在使用当前 verify 技能和不使用任何技能的情况下，运行 evals/train 和 evals/holdout。报告各自的通过率、耗时和 token，以及在 evals/trigger-negative 上的触发准确率。每个用例跑 3 次。"
+    },
+    {
+      "title": {
+        "en": "Rewrite from train, decide on holdout",
+        "zh": "从训练集改写，用保留集决定"
+      },
+      "body": {
+        "en": "Let Claude read only the training failures. Keep the new version only if a blind comparison on the held-out cases prefers it and nothing that passed before now fails.",
+        "zh": "只让 Claude 阅读训练集里的失败。只有当保留用例上的盲测比较偏向新版本、并且之前通过的用例没有变成失败时，才保留新版本。"
+      },
+      "code": "Read the failing transcripts in evals/train only, never evals/holdout. Propose a new version of the verify skill as a diff. Then run a blind comparison between old and new on evals/holdout, 3 runs each, plus the trigger-negative set. Keep the new version only if it wins on holdout and does not trigger more often on the negative set. Show me the numbers before you replace the file.",
+      "codeZh": "只阅读 evals/train 里失败的记录，绝不阅读 evals/holdout。以 diff 的形式提出 verify 技能的新版本。然后在 evals/holdout 上对新旧版本做盲测比较，每个跑 3 次，再加上 trigger-negative 集。只有新版本在保留集上胜出、并且在负例集上没有更频繁触发时才保留。替换文件之前先把数字给我看。"
+    },
+    {
+      "title": {
+        "en": "Recheck after every model upgrade",
+        "zh": "每次模型升级后重新检查"
+      },
+      "body": {
+        "en": "Put the no-skill comparison on your calendar. If the baseline catches up, delete or shrink the skill.",
+        "zh": "把“无技能对比”排进日程。如果基线追上来了，就删掉或精简这个技能。"
+      },
+      "code": "Rerun skill-creator's benchmark for every skill in .claude/skills with and without the skill. List any skill whose no-skill pass rate is within 5 points of the with-skill rate, and propose removing or shrinking it. Change nothing without my approval.",
+      "codeZh": "对 .claude/skills 里的每个技能，分别在使用和不使用的情况下重跑 skill-creator 的基准。列出所有“无技能通过率与有技能通过率相差不到 5 个百分点”的技能，并建议删除或精简。没有我的批准不要改动任何东西。"
+    }
+  ],
+  "yours": {
+    "project": "~/.claude and aiimplementation",
+    "en": "Your setup already contains a self-improving-skills loop, and it has never run once. `~/.claude/skills/continuous-learning/` has a config that extracts error resolutions, user corrections and workarounds into `~/.claude/skills/learned/`, with `auto_approve: false` so you review each one. Its `evaluate-session.sh` is meant to run on the Stop hook. But that hook is declared in `~/.claude/hooks/hooks.json`, and Claude Code reads hooks from settings files and plugins, not from that file: your `~/.claude/settings.json` holds only model, effort and update channel. The proof is that `~/.claude/skills/learned/` does not exist. Today's corrections from ds (shallow content, terrible UI) went nowhere a skill could learn from.\n\nTwo fixes, in order. First, wire the hook in `~/.claude/settings.json` and run one session, then check that `learned/` appears. Second, do not let extracted skills go straight into use. Each learned skill should get the three-set treatment above, at least a few held-out cases, before it is trusted. `auto_approve: false` is the right instinct; an eval makes the approval informed instead of a guess.\n\nFor this site, the first skill worth evaluating is the one that would have caught v1: a `verify` skill whose evals are your own rejections. v1 passed `npm run build` and still failed your bar, which is a grader on the wrong bar. The new `npm run audit` checks structure; the skill should check the things you actually rejected, such as section depth and Chinese parity, with screenshots.",
+    "zh": "你的配置里已经有一个“技能自我改进”的循环，但它一次都没运行过。`~/.claude/skills/continuous-learning/` 里有一份配置，会把错误解决、用户纠正和变通方案提取到 `~/.claude/skills/learned/`，并设了 `auto_approve: false`，让你逐条审核。它的 `evaluate-session.sh` 本应在 Stop 钩子上运行。可这个钩子声明在 `~/.claude/hooks/hooks.json` 里，而 Claude Code 只从设置文件和插件读取钩子，不读这个文件：你的 `~/.claude/settings.json` 里只有模型、effort 和更新渠道。证据是 `~/.claude/skills/learned/` 根本不存在。ds 今天的纠正（内容浅、界面糟）没有进入任何技能能学习的地方。\n\n两个修复，按顺序做。第一，在 `~/.claude/settings.json` 里接上这个钩子，跑一次会话，然后确认 `learned/` 出现了。第二，不要让提取出的技能直接投入使用。每个学到的技能都应该经过上面的三组用例处理，至少有几个保留用例，之后才被信任。`auto_approve: false` 的直觉是对的；评测让这次批准有依据，而不是猜。\n\n对这个网站来说，第一个值得评测的技能，就是本可以拦住 v1 的那个：一个以你自己的否决为评测用例的 `verify` 技能。v1 通过了 `npm run build`，却没达到你的标准，这就是“裁判标准放错了”。新的 `npm run audit` 检查结构；这个技能应该检查你真正否决过的东西，比如板块深度和中文是否一一对应，并附截图。"
+  },
+  "check": [
+    {
+      "q": {
+        "en": "A skill has an excellent body but `/skill-doctor` shows it has never been used. What do you fix first, and why?",
+        "zh": "一个技能的正文很出色，但 `/skill-doctor` 显示它从未被使用。你先修什么，为什么？"
+      },
+      "a": {
+        "en": "The description. At startup Claude only sees the name and description, so they decide whether the body is ever read. Test it with prompts that should and should not trigger it, and remember the listing keeps at most 1,536 characters.",
+        "zh": "描述。启动时 Claude 只看到名字和描述，它们决定了正文会不会被读到。用应当触发和不应触发的提示词测试它，并记住列表最多保留 1,536 个字符。"
+      }
+    },
+    {
+      "q": {
+        "en": "Claude rewrites a skill after a failure and reruns the failing prompt, which now passes. Why is that not evidence of improvement?",
+        "zh": "Claude 在一次失败后改写了技能，并重跑失败的提示词，现在通过了。为什么这不能证明有改进？"
+      },
+      "a": {
+        "en": "The rewrite was aimed at that exact case, so passing it shows the fix matches the case, not that the skill is better in general. It says nothing about cases that used to pass, or about triggering. You need held-out cases the rewriter never saw, plus the regression set.",
+        "zh": "改写正是针对这个用例做的，所以通过它只说明修复与用例对上了，不说明技能整体变好。它也无法说明之前通过的用例怎么样，或者触发是否受影响。你需要改写者从未见过的保留用例，再加上回归集。"
+      }
+    },
+    {
+      "q": {
+        "en": "Why does skill-creator compare a skill against no skill, and not only against its previous version?",
+        "zh": "为什么 skill-creator 要把技能和“不用技能”做比较，而不只是和上一个版本比？"
+      },
+      "a": {
+        "en": "Because models improve underneath the skill. A capability-uplift skill can become obsolete; when the no-skill baseline matches it, the skill only costs context and attention. Version-to-version comparison cannot show that.",
+        "zh": "因为模型会在技能下面不断变强。能力提升类技能可能会过时；当无技能基线与它持平时，这个技能就只剩上下文和注意力成本。版本之间的比较显示不出这一点。"
+      }
+    },
+    {
+      "q": {
+        "en": "What did Voyager's skill library get right that a plain list of saved prompts does not?",
+        "zh": "Voyager 的技能库做对了什么，是一份普通的已保存提示词清单做不到的？"
+      },
+      "a": {
+        "en": "A gate. A skill entered the library only after it passed a check against the environment and a self-verification step. A saved-prompt list accepts anything, so failures accumulate as easily as successes.",
+        "zh": "一道闸门。技能只有在通过环境检查和自我验证之后才进入技能库。已保存提示词清单什么都收，所以失败和成功积累得一样快。"
+      }
+    },
+    {
+      "q": {
+        "en": "In Warp's improver-skill setup, where does the automatic loop stop, and why there?",
+        "zh": "在 Warp 的 improver 技能做法里，自动循环停在哪里，为什么停在那里？"
+      },
+      "a": {
+        "en": "At the merge. The improver proposes edits to the base skill from human feedback, but the edits go through pull-request review. A skill is shared state that affects every future run, so a person owns the decision to change it.",
+        "zh": "停在合并这一步。improver 根据人类反馈提出对基础技能的修改，但修改要经过 PR 审查。技能是会影响之后每一次运行的共享状态，所以改不改由人来决定。"
+      }
+    }
+  ],
+  "sources": [
+    {
+      "t": "Improving skill-creator: test, measure, and refine Agent Skills (2026-03-03)",
+      "u": "https://claude.com/blog/improving-skill-creator-test-measure-and-refine-agent-skills",
+      "k": "blog"
+    },
+    {
+      "t": "Equipping agents for the real world with Agent Skills (2025-10-16)",
+      "u": "https://www.anthropic.com/research/equipping-agents-for-the-real-world-with-agent-skills",
+      "k": "post"
+    },
+    {
+      "t": "Writing effective tools for agents, with agents (2025-09-11)",
+      "u": "https://www.anthropic.com/research/writing-tools-for-agents",
+      "k": "post"
+    },
+    {
+      "t": "Skills: Claude Code docs (checked 2026-12-12)",
+      "u": "https://code.claude.com/docs/en/skills",
+      "k": "docs"
+    },
+    {
+      "t": "Claude Code CHANGELOG: 2.0.20, 2.1.0, 2.1.32, 2.1.86, 2.1.105, 2.1.261, 2.1.269, 2.1.286",
+      "u": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md",
+      "k": "changelog"
+    },
+    {
+      "t": "How Warp builds self-improving agents on Claude",
+      "u": "https://claude.com/resources/articles/how-warp-builds-self-improving-agents-on-claude",
+      "k": "blog"
+    },
+    {
+      "t": "The new rules of context engineering for Claude 5 generation models (2026-07-24)",
+      "u": "https://claude.dev/blog/the-new-rules-of-context-engineering-for-claude-5-generation-models/",
+      "k": "blog"
+    },
+    {
+      "t": "Wang et al., Voyager: An Open-Ended Embodied Agent with Large Language Models (2023)",
+      "u": "https://arxiv.org/abs/2305.16291",
+      "k": "paper"
+    },
+    {
+      "t": "Demystifying evals for AI agents (2026-01-09)",
+      "u": "https://www.anthropic.com/research/demystifying-evals-for-ai-agents",
+      "k": "post"
+    }
+  ],
+  "related": [
+    "eval-loops",
+    "memory-dreaming",
+    "apply-it"
+  ]
+}

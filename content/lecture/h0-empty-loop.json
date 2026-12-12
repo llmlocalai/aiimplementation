@@ -1,0 +1,343 @@
+{
+  "id": "h0-empty-loop",
+  "track": "harness",
+  "order": 1,
+  "title": {
+    "en": "The empty loop: the model remembers nothing",
+    "zh": "空循环：模型什么都不记得"
+  },
+  "hook": {
+    "en": "A model is a function from a list of messages to one new message. Everything that feels like memory is an array your code owns, resends in full on every call, and only ever appends to.",
+    "zh": "模型是一个函数：输入一串消息，输出一条新消息。所有看起来像“记忆”的东西，都是你的代码持有的一个数组：每次调用都完整重发，而且只追加、不修改。"
+  },
+  "minutes": 16,
+  "lastChecked": "2026-12-12",
+  "credit": {
+    "en": "Step 0 of Tejas Kumar's workshop \"Build a Coding Agent Harness From an Empty Loop\" (AI Engineer Code Summit 2026). Code from TejasQ/harness-workshop, MIT. Explanation, math and exercises written for this site.",
+    "zh": "本课对应 Tejas Kumar 的工作坊《Build a Coding Agent Harness From an Empty Loop》（AI Engineer Code Summit 2026）第 0 步。代码来自 TejasQ/harness-workshop（MIT 许可）。讲解、推导和练习为本站原创。"
+  },
+  "stage": 0,
+  "breaks": "forget",
+  "narration": [
+    {
+      "focus": "loop",
+      "en": "We start with nothing. No tools, no system prompt. One array, one `while (true)`, one model call per line you type. Twenty lines.",
+      "zh": "我们从零开始。没有工具，没有系统提示词。一个数组，一个 `while (true)`，你每输入一行就调用一次模型。二十行代码。"
+    },
+    {
+      "focus": "messages",
+      "en": "Watch the array. You type a line: it becomes a user message and is pushed. That array is the only thing the model will ever see.",
+      "zh": "盯住这个数组。你输入一行，它变成一条 user 消息被推进去。模型能看到的，只有这个数组。"
+    },
+    {
+      "focus": "model",
+      "en": "Now the call. We send the whole array, every message from the first, and get back exactly one assistant message. The model kept nothing from last time.",
+      "zh": "然后是调用。我们发送整个数组，从第一条消息开始的全部内容，拿回恰好一条 assistant 消息。模型没有保留上一次的任何东西。"
+    },
+    {
+      "focus": "messages",
+      "en": "We push the reply back, the whole `content` and not just its text. Next turn, the model reads its own earlier answer as if for the first time.",
+      "zh": "我们把回复推回数组：是整个 `content`，而不只是文字。下一轮，模型会把自己之前的回答当成第一次读到的内容来读。"
+    },
+    {
+      "focus": "messages",
+      "en": "Tell it your name is Ada. Ask what your name is. It answers Ada, because 'Ada' is sitting in the array you just resent.",
+      "zh": "告诉它你叫 Ada。再问它你叫什么。它答 Ada，因为 “Ada” 就躺在你刚刚重发的数组里。"
+    },
+    {
+      "focus": "loop",
+      "en": "Now kill the process and start again. Same model, same weights. Ask your name. It has no idea. The memory died with the array.",
+      "zh": "现在杀掉进程，重新启动。同一个模型，同样的权重。问它你叫什么。它完全不知道。记忆随着数组一起死了。"
+    },
+    {
+      "focus": "messages",
+      "en": "Here is the bill nobody mentions: turn fifty resends turns one to forty-nine. Cost grows with the square of the conversation length.",
+      "zh": "还有一笔没人提的账：第五十轮要重发第一到第四十九轮。成本随对话长度的平方增长。"
+    },
+    {
+      "focus": "loop",
+      "en": "Every later lesson is a change to this loop: what goes into the array, what we let the model do between calls, and when we stop. Hold this picture.",
+      "zh": "之后的每一课，都是对这个循环的修改：数组里放什么、两次调用之间允许模型做什么、什么时候停。记住这幅图。"
+    }
+  ],
+  "see": {
+    "en": "You run `pnpm start` and get a `you>` prompt. You type \"My name is Ada.\" and the model greets Ada. You type \"What's my name?\" and it says Ada. It feels like a conversation with something that remembers.\n\nThen you press Ctrl+C, run `pnpm start` again, and ask \"What's my name?\" The answer is some version of \"I don't know your name; you haven't told me.\" Nothing about the model changed between those two runs. Same model id, same weights, same API key, same machine. The only difference is that a JavaScript array that lived in your Node process is gone.\n\nThere is a second thing you can see if you look for it. Add one line that prints `JSON.stringify(messages).length` after each turn. The number only goes up. Turn 2 is bigger than turn 1, turn 10 is much bigger than turn 2, and the request you send at turn 10 contains, word for word, everything from turns 1 to 9. Chat apps hide this. Here it is in plain sight.",
+    "zh": "你运行 `pnpm start`，得到一个 `you>` 提示符。输入 “My name is Ada.”，模型向 Ada 问好。再输入 “What's my name?”，它回答 Ada。感觉就像在和一个有记忆的东西对话。\n\n然后你按 Ctrl+C，再运行一次 `pnpm start`，问 “What's my name?”。回答大致是：“我不知道你的名字，你还没告诉我。” 两次运行之间，模型本身没有任何变化：同一个模型 id、同样的权重、同一个 API key、同一台机器。唯一的区别是：一个原本活在 Node 进程里的 JavaScript 数组没了。\n\n如果你留心，还能看到第二件事。加一行代码，在每轮之后打印 `JSON.stringify(messages).length`。这个数字只增不减。第 2 轮比第 1 轮大，第 10 轮比第 2 轮大得多，而你在第 10 轮发出的请求里，逐字包含了第 1 到第 9 轮的全部内容。聊天应用把这件事藏起来了，这里它摆在明处。"
+  },
+  "inside": {
+    "en": "**The model is a pure function of its input.** Each call to `client.messages.create` is independent. The server receives a list of messages, runs the model over all of it, samples one new assistant message, and forgets the request. You can write it as:\n\n`reply_i = f(m_1, m_2, ..., m_k)`\n\nwhere `f` is fixed (the weights) and the list is whatever you sent. There is no hidden session id that carries state between calls. \"Memory\" is not a property of the model; it is a property of what you choose to put in the list. (Prompt caching, in lesson 4, keeps a copy of a prefix on the server for a few minutes, but only to make the same input cheaper. It never changes what the model sees.)\n\n**The array has a shape the API enforces.** Each entry is `{ role, content }` with role `user` or `assistant`, and the conversation must start with a user turn. `content` is either a string or a list of typed blocks: `text`, `thinking`, and later `tool_use` and `tool_result`. The response you get back is a message whose `content` is such a list, plus a `stop_reason` (`end_turn` when the model finished, `max_tokens` when it hit your cap) and a `usage` object with token counts.\n\n**Why push `response.content` and not the text.** The reply can contain more than text. With thinking enabled, the newest Claude models return signed thinking blocks, and the workshop's author notes that a history in which those blocks were edited or dropped comes back as an error. In lesson 1 the reply will contain `tool_use` blocks whose ids must appear in history before their results. So the rule is mechanical: store exactly what came back, append-only. Never rewrite a past message.\n\n**Why skip empty lines.** `if (!ask.trim()) continue;` is there because a user turn with no text is not a valid message. Validation of input happens in the harness, before it can poison the history.\n\n**The cost curve, derived.** Say each turn adds `u` tokens of user text and the model answers with `a` tokens. The input you send on turn `i` is everything before it plus the new line:\n\n`S_i = i·u + (i − 1)·a`\n\nSummed over `n` turns:\n\n`Σ S_i = u·n(n+1)/2 + a·n(n−1)/2 ≈ (u + a)·n²/2`\n\nThat is quadratic. Work one through (our calculation): `u = 50`, `a = 150`, `n = 50` turns.\n\n| quantity | value |\n|---|---|\n| input on turn 50 alone | `50·50 + 49·150 = 9,850` tokens |\n| total input over 50 turns | `50·1,275 + 150·1,225 = 247,500` tokens |\n| total output | `50·150 = 7,500` tokens |\n| cost on Haiku 5.5 ($0.10 in, $0.50 out per MTok) | `$0.0248 + $0.0038 ≈ $0.029` |\n\nDouble the conversation to 100 turns and the input becomes `50·5,050 + 150·4,950 = 995,000` tokens: about 4×, not 2×. Small numbers today, but the shape matters. On Haiku 5.5 the price per token is 5× higher once a single prompt passes 100K tokens, and an agent that reads files (next lesson) adds thousands of tokens per step instead of 200. Lesson 4 exists because of this formula.\n\n**What the model actually \"knows\" on a turn.** Two sources only: the weights (frozen at training, general knowledge) and the tokens in the request. Anything specific to you, your name, your repo, what you decided ten minutes ago, is either in the request or it does not exist. That is the whole mental model for context engineering: the context window is the model's entire world for one call.\n\n**What `max_tokens: 16000` means.** It caps the output of one call, not the conversation. You pay for output actually generated, so a high cap costs nothing until the model uses it. If the model hits the cap, `stop_reason` is `max_tokens` and the reply is cut mid-thought. The harness at this step does not check, so you would see a truncated answer and nothing else (lesson 3 adds that check).",
+    "zh": "**模型是其输入的纯函数。** 每一次调用 `client.messages.create` 都是独立的。服务器收到一串消息，让模型读完全部内容，采样出一条新的 assistant 消息，然后忘掉这次请求。可以写成：\n\n`reply_i = f(m_1, m_2, ..., m_k)`\n\n其中 `f` 是固定的（权重），列表则是你发过去的任何内容。不存在一个在调用之间携带状态的隐藏会话 id。“记忆” 不是模型的属性，而是你选择往列表里放什么的属性。（第 4 课的提示词缓存会在服务器上把一段前缀保留几分钟，但那只是让相同输入更便宜，从不改变模型看到的内容。）\n\n**这个数组有 API 强制的结构。** 每一项是 `{ role, content }`，role 是 `user` 或 `assistant`，对话必须以 user 开头。`content` 要么是字符串，要么是一组带类型的块：`text`、`thinking`，以及后面会出现的 `tool_use` 和 `tool_result`。你拿回的响应是一条消息，其 `content` 就是这样一组块，另外还有 `stop_reason`（模型说完时为 `end_turn`，撞到你设的上限时为 `max_tokens`）和记录 token 数的 `usage` 对象。\n\n**为什么推入 `response.content` 而不是文字。** 回复里不止有文字。开启思考时，最新的 Claude 模型会返回带签名的 thinking 块；工作坊作者指出，如果历史里这些块被改动或丢掉，请求会报错。第 1 课里，回复还会包含 `tool_use` 块，它们的 id 必须先出现在历史中，结果才能跟上。所以规则是机械的：原样保存返回的内容，只追加。永远不要改写过去的消息。\n\n**为什么跳过空行。** `if (!ask.trim()) continue;` 存在的原因是：没有文字的 user 轮次不是合法消息。输入校验发生在 harness 里，在它污染历史之前。\n\n**成本曲线的推导。** 设每轮加入 `u` 个 token 的用户文字，模型回答 `a` 个 token。第 `i` 轮发出的输入，是之前的全部内容加上新的一行：\n\n`S_i = i·u + (i − 1)·a`\n\n对 `n` 轮求和：\n\n`Σ S_i = u·n(n+1)/2 + a·n(n−1)/2 ≈ (u + a)·n²/2`\n\n这是平方级的。算一个例子（本站计算）：`u = 50`，`a = 150`，`n = 50` 轮。\n\n| 量 | 数值 |\n|---|---|\n| 仅第 50 轮的输入 | `50·50 + 49·150 = 9,850` 个 token |\n| 50 轮总输入 | `50·1,275 + 150·1,225 = 247,500` 个 token |\n| 总输出 | `50·150 = 7,500` 个 token |\n| 在 Haiku 5.5 上的费用（每百万 token 输入 $0.10、输出 $0.50） | `$0.0248 + $0.0038 ≈ $0.029` |\n\n把对话加倍到 100 轮，输入变成 `50·5,050 + 150·4,950 = 995,000` 个 token：大约 4 倍，而不是 2 倍。今天的数字还小，但形状才是重点。在 Haiku 5.5 上，单个提示词一旦超过 10 万 token，每 token 价格变为 5 倍；而一个会读文件的智能体（下一课）每步加入的是几千个 token，而不是 200 个。第 4 课就是因为这个公式而存在的。\n\n**模型在某一轮真正 “知道” 什么。** 只有两个来源：权重（训练时冻结，通用知识）和请求里的 token。任何只关于你的东西，你的名字、你的仓库、你十分钟前做的决定，要么在请求里，要么不存在。这就是上下文工程的全部心智模型：对一次调用而言，上下文窗口就是模型的整个世界。\n\n**`max_tokens: 16000` 的含义。** 它限制的是单次调用的输出，不是整段对话。你只为实际生成的输出付费，所以上限设高在模型用到之前不花钱。如果模型撞到上限，`stop_reason` 为 `max_tokens`，回复在半句话处被截断。这一步的 harness 不做检查，所以你只会看到一个被截断的回答，别无提示（第 3 课加上这个检查）。"
+  },
+  "why": {
+    "en": "**Why are models stateless?** Because statelessness is what makes them servable and trustworthy at scale. A stateless endpoint can route any request to any machine, retry it on failure, and replay it for debugging. If the server kept per-user memory, every request would depend on hidden state that you could not inspect, version, or delete. Putting state in the client moves the hardest questions (what to remember, for how long, who can see it) to the one place that knows the answer: your application.\n\n**Why should the harness own the array, rather than a framework hiding it?** Because the array is the single most important design surface in an agent. Every later capability is an edit to it: tools add `tool_use` and `tool_result` blocks, caching marks a prefix of it, compaction replaces the old part with a summary, phases start a fresh one. If you never see the array, you cannot reason about cost, about why the model \"forgot\" an instruction, or about what a prompt injection actually reached. Builders who debug agents well usually start by dumping the exact request.\n\n**Why append-only?** Three reasons that compound. Correctness: the API checks signatures on thinking blocks and pairs tool ids, so edits break requests. Economics: prompt caching (lesson 4) reuses an identical prefix; change one early byte and everything after it is a cache miss. Auditability: an append-only log is a faithful record of what the model was shown and what it did, which is what you need when something goes wrong. When you do need to shrink history, you do it deliberately with a summary at a known point (compaction), not by quietly editing the past.\n\n**Why so minimal?** Because each later piece is easier to understand as a difference from this one. `git diff origin/0 origin/1` in the workshop repo shows exactly what turns a chatbot into an agent. Start from the smallest loop that works and add only what a real failure demands; Anthropic's own guidance on agents says the same.",
+    "zh": "**为什么模型是无状态的？** 因为无状态才能让它们在大规模下可部署、可信任。无状态的端点可以把任何请求路由到任何机器，失败时重试，调试时重放。如果服务器保存每个用户的记忆，每个请求都会依赖你无法检查、无法版本化、无法删除的隐藏状态。把状态放在客户端，就把最难的问题（记住什么、记多久、谁能看到）交给了唯一知道答案的地方：你的应用。\n\n**为什么由 harness 持有这个数组，而不是让框架藏起来？** 因为这个数组是智能体里最重要的设计面。之后的每一项能力都是对它的修改：工具加入 `tool_use` 和 `tool_result` 块，缓存给它的一段前缀打标记，压缩用摘要替换旧的部分，分阶段则新开一个。如果你从来看不到这个数组，你就无法推理成本、无法解释模型为什么 “忘了” 一条指令，也无法判断一次提示词注入到底到达了哪里。善于调试智能体的人，通常第一步就是把确切的请求转储出来。\n\n**为什么只追加？** 三个原因相互叠加。正确性：API 会校验 thinking 块的签名并配对工具 id，改动会让请求失败。经济性：提示词缓存（第 4 课）复用完全相同的前缀；早期改动一个字节，之后的一切都无法命中缓存。可审计性：只追加的日志忠实记录了模型被展示了什么、做了什么，出问题时你需要的正是这个。确实需要缩短历史时，你应在一个已知位置用摘要有意识地完成（压缩），而不是悄悄改写过去。\n\n**为什么这么精简？** 因为之后的每一块，作为与此的差异来理解会更容易。在工作坊仓库里运行 `git diff origin/0 origin/1`，能准确看到是什么把聊天机器人变成了智能体。从能工作的最小循环开始，只在真实的失败要求时才增加东西；Anthropic 自己关于智能体的指南也是这么说的。"
+  },
+  "rule": {
+    "en": "The model keeps nothing between calls. Whatever it should know, you send, every time; store exactly what it returns, append-only, and treat the array as the agent's real memory.",
+    "zh": "模型在调用之间什么都不保留。它该知道的，你每次都要发过去；原样保存它返回的内容，只追加，并把这个数组当作智能体真正的记忆。"
+  },
+  "trap": {
+    "en": "**Trap 1: believing the model \"learned\" something during the chat.** Correcting it three times feels like teaching. It is not. The correction lives in the array for this conversation only. Start a new one and the same mistake returns. Anything that must persist goes in a file the harness loads on every run (that is what CLAUDE.md is for in Claude Code), or in the weights through training, which you do not control.\n\n**Trap 2: storing only the text.** It works on day one because plain chat has only text blocks. It breaks the day you enable thinking or add a tool, and the error message points at the API, not at the line that dropped the blocks.\n\n**Trap 3: ignoring the growth.** A loop that is cheap at turn 5 can be slow and expensive at turn 200, and it quietly degrades too: long contexts dilute attention, so early instructions lose their grip (lesson 4 shows a canary for this). Measure `usage.input_tokens` from the first day.\n\n**Trap 4: putting secrets or sensitive records in the array.** Everything in it is sent to the API on every call and usually logged. If a record may not leave your machine, it may not enter the array.",
+    "zh": "**陷阱 1：以为模型在聊天中 “学会” 了什么。** 纠正它三次，感觉像在教它。其实不是。这些纠正只存在于这段对话的数组里。开一个新对话，同样的错误会回来。凡是必须持久的东西，要么放进 harness 每次运行都会加载的文件里（Claude Code 里 CLAUDE.md 就是干这个的），要么通过训练进入权重，而后者不由你控制。\n\n**陷阱 2：只保存文字。** 第一天能用，因为纯聊天只有文字块。等你开启思考或加上工具的那天它就坏了，而错误信息指向 API，而不是丢掉这些块的那行代码。\n\n**陷阱 3：忽视增长。** 一个在第 5 轮很便宜的循环，到第 200 轮可能又慢又贵，而且会悄悄变差：长上下文会稀释注意力，早期指令会失去约束力（第 4 课用一个 “金丝雀” 演示这一点）。从第一天起就记录 `usage.input_tokens`。\n\n**陷阱 4：把机密或敏感记录放进数组。** 数组里的一切每次调用都会发给 API，而且通常会被记日志。一条记录如果不能离开你的机器，就不能进入数组。"
+  },
+  "analogy": {
+    "en": "A brilliant consultant with no memory at all. Before every meeting you hand them the complete case file, every page from the first meeting onward, and they read it cover to cover, then say one thing. They are only as informed as the file. Lose the file and you are strangers again.",
+    "zh": "一位才华横溢、但完全没有记忆的顾问。每次开会前，你把完整的案卷交给他，从第一次会议起的每一页，他从头读到尾，然后说一句话。他知道多少，完全取决于案卷。案卷丢了，你们又成了陌生人。"
+  },
+  "analogyBreaks": {
+    "en": "A human reader skims the old pages and charges by the hour; the model is billed for every page on every meeting, and its attention to page 3 gets weaker as the file grows to page 300. A consultant can also take their own notes. The model cannot: it writes nothing down unless your harness gives it a tool to write with and loads those notes back.",
+    "zh": "人类读者会略读旧页面，并按小时收费；模型则每次会议都要为每一页付费，而且案卷长到 300 页时，它对第 3 页的注意力会变弱。顾问还能自己做笔记，模型不能：除非你的 harness 给它一个写东西的工具，并把这些笔记重新加载回来，否则它什么也记不下。"
+  },
+  "experts": {
+    "en": "**Context window as working memory.** Andrej Karpathy, in his public \"Intro to Large Language Models\" talk (2023), frames an LLM as the core of a new kind of operating system: the weights are like a compressed, lossy store of what it read in training, and the context window is its working memory, like RAM. The practical consequence is the one this lesson makes concrete: the model can only act on what is in working memory right now, so your job is deciding what to page in. Experienced builders carry this picture everywhere. When an agent \"forgets\", their first question is not \"is the model bad?\" but \"was it in the window, and was it still salient?\"\n\n**Start with the simplest loop.** Anthropic's \"Building effective agents\" (Dec 2024) argues for the simplest system that works, composed from a model call plus retrieval, tools and memory, and adding complexity only when it measurably helps. The step-0 loop is that principle at its limit: a single model call in a loop, no framework. The authors warn that frameworks can obscure the underlying prompts and responses, which makes debugging harder. That is why serious teams can still recite their agent's request format from memory.\n\n**Context is a finite budget.** Anthropic's post on context engineering (2025) describes context as a finite resource with diminishing returns: each extra token competes for the model's attention. Read the cost formula above with that in mind. The quadratic growth is a money problem and an attention problem at once. Good harness engineers keep both numbers in view: tokens per call and how much of each call is still relevant.\n\n**The model proposes; the harness disposes.** The workshop's author defines a harness as everything around the model that lets it change code safely, and puts the split crisply: the model writes the next step, the harness decides what actually happens. At step 0 the harness decides only one thing, what goes into the array, but that is already the most important decision. Every later step widens what the harness controls without ever giving the model direct access to your machine.",
+    "zh": "**上下文窗口就是工作记忆。** Andrej Karpathy 在他公开的《Intro to Large Language Models》讲座（2023）中，把大模型描述为一种新型操作系统的核心：权重像是它训练时所读内容的一份压缩的、有损的存储，而上下文窗口是它的工作记忆，类似 RAM。实际推论正是本课要落地的那一点：模型只能基于此刻工作记忆里的内容行动，所以你的工作是决定把什么调入。有经验的构建者随时带着这幅图。当一个智能体 “忘了”，他们的第一个问题不是 “模型是不是不行”，而是 “它在窗口里吗？还足够显眼吗？”\n\n**从最简单的循环开始。** Anthropic 的《Building effective agents》（2024 年 12 月）主张用能工作的最简单系统：由一次模型调用加上检索、工具和记忆组合而成，只在能可测地带来帮助时才增加复杂度。第 0 步的循环就是这条原则的极限形态：循环里只有一次模型调用，没有框架。作者提醒，框架可能遮蔽底层的提示词和响应，让调试更难。这就是为什么认真的团队至今能凭记忆背出自己智能体的请求格式。\n\n**上下文是有限的预算。** Anthropic 关于上下文工程的文章（2025）把上下文描述为一种收益递减的有限资源：每多一个 token，都在争夺模型的注意力。带着这一点重读上面的成本公式：平方级增长同时是钱的问题和注意力的问题。好的 harness 工程师同时盯着两个数：每次调用的 token 数，以及其中还有多少是相关的。\n\n**模型提议，harness 决定。** 工作坊作者把 harness 定义为模型周围让它能安全修改代码的一切，并清晰地划分了界线：模型写出下一步，harness 决定实际发生什么。在第 0 步，harness 只决定一件事，即数组里放什么，但这已经是最重要的决定。之后的每一步都在扩大 harness 控制的范围，却从不让模型直接接触你的机器。"
+  },
+  "decisions": [
+    {
+      "choice": {
+        "en": "Push the full `response.content` (all blocks) into history.",
+        "zh": "把完整的 `response.content`（所有块）推入历史。"
+      },
+      "alternatives": {
+        "en": "Push only the joined text as a string.",
+        "zh": "只把拼接后的文字作为字符串推入。"
+      },
+      "tradeoff": {
+        "en": "Slightly larger history and you must handle block types when printing; in exchange, thinking signatures and tool ids survive and the next request is valid.",
+        "zh": "历史稍大一些，打印时要处理块的类型；换来的是 thinking 签名和工具 id 得以保留，下一次请求是合法的。"
+      },
+      "wrongWhen": {
+        "en": "Practically never for an agent. Only a display-only chat with no thinking and no tools gets away with text.",
+        "zh": "对智能体来说几乎从不出错。只有没有思考、没有工具、仅用于展示的聊天，才能只存文字蒙混过关。"
+      }
+    },
+    {
+      "choice": {
+        "en": "Keep history in a process-local array.",
+        "zh": "把历史放在进程内的数组里。"
+      },
+      "alternatives": {
+        "en": "Append each message to a JSONL file and reload it on start (what Claude Code's --continue / --resume rely on: transcripts on disk).",
+        "zh": "把每条消息追加到 JSONL 文件，启动时重新加载（Claude Code 的 --continue / --resume 依赖的正是磁盘上的对话记录）。"
+      },
+      "tradeoff": {
+        "en": "Zero code and nothing on disk, but a crash or restart loses everything.",
+        "zh": "不写代码、磁盘上不留东西，但一次崩溃或重启就会丢失一切。"
+      },
+      "wrongWhen": {
+        "en": "As soon as a task outlives one terminal session, or you need to audit what the model saw.",
+        "zh": "只要任务的时长超过一个终端会话，或者你需要审计模型看到了什么，它就是错的。"
+      }
+    },
+    {
+      "choice": {
+        "en": "A generous `max_tokens: 16000` cap per call.",
+        "zh": "每次调用设一个宽松的上限 `max_tokens: 16000`。"
+      },
+      "alternatives": {
+        "en": "A tight cap such as 1,000 to force short answers.",
+        "zh": "设一个紧的上限，比如 1,000，强迫简短回答。"
+      },
+      "tradeoff": {
+        "en": "You pay only for tokens produced, so a high ceiling is free until used; a low one truncates long answers and, later, half-written tool calls.",
+        "zh": "你只为实际生成的 token 付费，所以高上限在用到之前是免费的；低上限会截断长回答，之后还会截断写了一半的工具调用。"
+      },
+      "wrongWhen": {
+        "en": "When output length is your cost risk (bulk jobs) and you have checks for `stop_reason === \"max_tokens\"`.",
+        "zh": "当输出长度本身就是你的成本风险（批量任务），并且你已经检查了 `stop_reason === \"max_tokens\"` 时。"
+      }
+    }
+  ],
+  "code": {
+    "file": "harness.ts",
+    "lang": "ts",
+    "src": "https://github.com/TejasQ/harness-workshop/blob/0/harness.ts",
+    "lines": [
+      {
+        "c": "import Anthropic from \"@anthropic-ai/sdk\";",
+        "n": {
+          "en": "The only dependency that matters. It reads ANTHROPIC_API_KEY from the environment.",
+          "zh": "唯一重要的依赖。它从环境变量读取 ANTHROPIC_API_KEY。"
+        }
+      },
+      {
+        "c": "import { createInterface } from \"node:readline/promises\";"
+      },
+      {
+        "c": ""
+      },
+      {
+        "c": "const client = new Anthropic();"
+      },
+      {
+        "c": "const MODEL = process.env.MODEL ?? \"claude-haiku-5-5\";",
+        "n": {
+          "en": "Model is config, not code. Lesson 6 swaps it for a local model with no other change.",
+          "zh": "模型是配置，不是代码。第 6 课换成本地模型，其他什么都不用改。"
+        }
+      },
+      {
+        "c": "const terminal = createInterface({ input: process.stdin, output: process.stdout });"
+      },
+      {
+        "c": "const messages: Anthropic.MessageParam[] = [];",
+        "n": {
+          "en": "This array IS the memory. It lives in this process and dies with it.",
+          "zh": "这个数组就是记忆。它活在这个进程里，并随进程一起死去。"
+        }
+      },
+      {
+        "c": ""
+      },
+      {
+        "c": "while (true) {",
+        "n": {
+          "en": "The outer loop: one pass per line the person types. Lesson 1 adds an inner loop for tool calls.",
+          "zh": "外层循环：人每输入一行就走一遍。第 1 课会为工具调用加一个内层循环。"
+        }
+      },
+      {
+        "c": "  const ask = await terminal.question(\"\\nyou> \");"
+      },
+      {
+        "c": "  if (!ask.trim()) continue;",
+        "n": {
+          "en": "Validate before anything enters history: an empty user turn is not a valid message.",
+          "zh": "在任何东西进入历史之前先校验：空的 user 轮次不是合法消息。"
+        }
+      },
+      {
+        "c": "  messages.push({ role: \"user\", content: ask });"
+      },
+      {
+        "c": ""
+      },
+      {
+        "c": "  const response = await client.messages.create({ model: MODEL, max_tokens: 16000, messages });",
+        "n": {
+          "en": "The whole array goes every time. Turn 50 resends turns 1 to 49; that is the n²/2 in the cost formula.",
+          "zh": "每次都发送整个数组。第 50 轮会重发第 1 到 49 轮，这就是成本公式里的 n²/2。"
+        }
+      },
+      {
+        "c": ""
+      },
+      {
+        "c": "  messages.push({ role: \"assistant\", content: response.content });",
+        "n": {
+          "en": "All blocks, untouched. Signed thinking and (later) tool_use ids must survive verbatim.",
+          "zh": "所有块，原封不动。带签名的 thinking 和（之后的）tool_use id 必须逐字保留。"
+        }
+      },
+      {
+        "c": "  for (const block of response.content) if (block.type === \"text\") console.log(`\\nai> ${block.text}`);",
+        "n": {
+          "en": "Printing filters to text; storing does not. Display and memory are different concerns.",
+          "zh": "打印时只挑文字；存储时不挑。展示和记忆是两件不同的事。"
+        }
+      },
+      {
+        "c": "}"
+      }
+    ]
+  },
+  "apply": {
+    "en": "**Run the workshop step.**\n\n```\ngit clone https://github.com/TejasQ/harness-workshop && cd harness-workshop && pnpm install && cp .env.example .env\ngit show origin/0:CHANGELOG.md        # Changed / Prompt / Try / Why for this step\ngit checkout 0\npnpm start\n```\n\nPut your key in `.env` as `ANTHROPIC_API_KEY=...`. To build it yourself instead, open an empty folder in Claude Code and paste the \"Prompt\" section from that CHANGELOG; then compare with `git show origin/0:harness.ts`.\n\n**Acceptance checks (checks decide, claims don't).**\n1. \"My name is Ada.\" then \"What's my name?\" answers Ada.\n2. Ctrl+C, `pnpm start`, \"What's my name?\" does not know. You have now watched memory die.\n3. Log `response.usage.input_tokens` after each turn. Over 10 turns it rises every time, and turn 10 is far more than 10× the first line you typed.\n\n**Extend it (20 minutes).** Make memory survive a restart:\n- On start, if `history.json` exists, load it into `messages`.\n- After each assistant push, write the array with `writeFileSync(\"history.json\", JSON.stringify(messages))`.\n- Check: tell it your name, restart, ask again. Now it knows. Delete the file and it doesn't.\n\n**Your domain variant: a DoD budget-execution analyst chat.** Keep one history file per case, `cases/<appropriation>-<fy>.json`, so reopening FY26 O&M brings back what you established (\"we exclude reimbursables\", \"obligations as of the 15th\"). Two rules that come straight from this lesson: (1) anything you would not email to an outside vendor must not enter the array, because every byte is sent on every call; (2) put standing definitions in a small `case-rules.md` that you prepend as the first user message on every load, rather than hoping the model remembers them. Acceptance check: open a fresh case without the rules file and ask how reimbursables are treated; it should say it doesn't know, which proves the rule lives in your file and not in the model.",
+    "zh": "**运行工作坊这一步。**\n\n```\ngit clone https://github.com/TejasQ/harness-workshop && cd harness-workshop && pnpm install && cp .env.example .env\ngit show origin/0:CHANGELOG.md        # 这一步的 Changed / Prompt / Try / Why\ngit checkout 0\npnpm start\n```\n\n把你的 key 写进 `.env`：`ANTHROPIC_API_KEY=...`。如果想自己动手构建，就在 Claude Code 里打开一个空文件夹，粘贴那份 CHANGELOG 里的 “Prompt” 部分，然后与 `git show origin/0:harness.ts` 对比。\n\n**验收检查（检查说了算，声称不算）。**\n1. 先说 “My name is Ada.”，再问 “What's my name?”，回答 Ada。\n2. Ctrl+C，`pnpm start`，再问 “What's my name?”，它不知道。你刚刚亲眼看着记忆死去。\n3. 每轮后记录 `response.usage.input_tokens`。10 轮内它每次都上升，第 10 轮远超你输入的第一行的 10 倍。\n\n**扩展它（20 分钟）。** 让记忆在重启后保留：\n- 启动时，如果 `history.json` 存在，就把它加载进 `messages`。\n- 每次推入 assistant 消息后，用 `writeFileSync(\"history.json\", JSON.stringify(messages))` 写出数组。\n- 检查：告诉它你的名字，重启，再问。现在它知道了。删掉文件，它又不知道了。\n\n**你的领域变体：国防部预算执行分析对话。** 每个案例一个历史文件 `cases/<appropriation>-<fy>.json`，这样重新打开 FY26 O&M 时，你之前确立的东西会回来（“我们排除可偿付项”“债务以 15 日为截止”）。两条直接来自本课的规则：（1）任何你不会发邮件给外部供应商的内容，都不能进入数组，因为每个字节每次调用都会被发出去；（2）把长期有效的定义写进一个小的 `case-rules.md`，每次加载时作为第一条 user 消息放在最前面，而不是指望模型记住。验收检查：不带规则文件打开一个新案例，问它可偿付项怎么处理；它应该说不知道，这证明规则活在你的文件里，而不在模型里。"
+  },
+  "claudeCode": {
+    "href": "/loop/context-window",
+    "label": {
+      "en": "How Claude Code manages the same array: the context window",
+      "zh": "Claude Code 如何管理同一个数组：上下文窗口"
+    }
+  },
+  "check": [
+    {
+      "q": {
+        "en": "You restart the harness and the model no longer knows your name, but your API key, model id and machine are unchanged. Where, precisely, did the memory live, and what is the smallest change that makes it survive?",
+        "zh": "你重启 harness 后，模型不再知道你的名字，但 API key、模型 id 和机器都没变。记忆到底存在哪里？让它保留下来的最小改动是什么？"
+      },
+      "a": {
+        "en": "In the `messages` array inside the Node process; the model and server hold nothing between calls. Persist the array (write it after each turn, load it on start) and the same model 'remembers', because the name is back in the request.",
+        "zh": "在 Node 进程里的 `messages` 数组中；模型和服务器在调用之间什么都不保存。把数组持久化（每轮后写出，启动时加载），同一个模型就 “记得” 了，因为名字重新回到了请求里。"
+      }
+    },
+    {
+      "q": {
+        "en": "A conversation averages 60 user tokens and 240 assistant tokens per turn. Roughly how many input tokens do 40 turns send in total, and what happens to that number at 80 turns?",
+        "zh": "一段对话平均每轮 60 个用户 token、240 个助手 token。40 轮总共大约发送多少输入 token？到 80 轮时这个数会怎样？"
+      },
+      "a": {
+        "en": "`60·40·41/2 + 240·40·39/2 = 49,200 + 187,200 = 236,400` (our calculation). At 80 turns: `60·3,240 + 240·3,160 = 194,400 + 758,400 = 952,800`, about 4×: input grows with the square of turns.",
+        "zh": "`60·40·41/2 + 240·40·39/2 = 49,200 + 187,200 = 236,400`（本站计算）。到 80 轮：`60·3,240 + 240·3,160 = 194,400 + 758,400 = 952,800`，约 4 倍：输入随轮数的平方增长。"
+      }
+    },
+    {
+      "q": {
+        "en": "A teammate 'cleans up' history by replacing each assistant message with just its text to save tokens. With plain chat it works. Name two later changes that will make it fail, and why.",
+        "zh": "一位同事为了省 token，把历史里每条 assistant 消息都替换成纯文字来 “清理”。纯聊天时没问题。说出两个之后会让它失败的改动，并解释原因。"
+      },
+      "a": {
+        "en": "Turning on thinking (signed thinking blocks that are edited or dropped make the request error) and adding tools (each tool_result must follow the assistant message holding its tool_use id; delete the block and the pairing breaks). A third: it rewrites the prefix, so prompt caching misses.",
+        "zh": "开启思考（带签名的 thinking 块被改动或丢掉，请求就会报错），以及加入工具（每个 tool_result 必须跟在持有对应 tool_use id 的 assistant 消息之后；删掉那个块，配对就断了）。第三个：它改写了前缀，导致提示词缓存失效。"
+      }
+    },
+    {
+      "q": {
+        "en": "You corrected the model's date format three times today and now it gets it right. Tomorrow it is wrong again. Explain why, and say where the fix belongs.",
+        "zh": "你今天纠正了模型的日期格式三次，现在它对了。明天它又错了。解释原因，并说明修正应该放在哪里。"
+      },
+      "a": {
+        "en": "The corrections were tokens in today's array, not changes to the weights; a new conversation starts without them. Put the rule in something the harness loads every run (a system prompt or a rules file such as CLAUDE.md), and ideally check the format in code.",
+        "zh": "那些纠正只是今天数组里的 token，不是对权重的改变；新对话开始时它们不在。把规则放进 harness 每次运行都会加载的东西里（系统提示词或像 CLAUDE.md 这样的规则文件），最好再用代码检查格式。"
+      }
+    }
+  ],
+  "sources": [
+    {
+      "t": "Tejas Kumar, Build a Coding Agent Harness From an Empty Loop (2026-12-03)",
+      "u": "https://www.youtube.com/watch?v=hUCn9ZnXujQ",
+      "k": "talk"
+    },
+    {
+      "t": "TejasQ/harness-workshop, branch 0 (MIT, 2026)",
+      "u": "https://github.com/TejasQ/harness-workshop/tree/0",
+      "k": "repo"
+    },
+    {
+      "t": "Tejas Kumar, How to Build a Coding Agent Harness From an Empty Loop (2026-11-04)",
+      "u": "https://tej.as/blog/how-to-build-a-coding-agent-harness",
+      "k": "blog"
+    },
+    {
+      "t": "AI Engineer, talk write-up and slide notes (2026)",
+      "u": "https://ai.engineer/talks/hUCn9ZnXujQ-build-coding-agent-harness-from-empty-loop",
+      "k": "post"
+    },
+    {
+      "t": "Anthropic, Building effective agents (2024-12)",
+      "u": "https://www.anthropic.com/engineering/building-effective-agents",
+      "k": "post"
+    },
+    {
+      "t": "Anthropic, Effective context engineering for AI agents (2025)",
+      "u": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents",
+      "k": "post"
+    },
+    {
+      "t": "Andrej Karpathy, Intro to Large Language Models (2023-11)",
+      "u": "https://www.youtube.com/watch?v=zjkBMFhNj_g",
+      "k": "video"
+    },
+    {
+      "t": "Claude API pricing (checked 2026-12-12)",
+      "u": "https://platform.claude.com/docs/en/about-claude/pricing",
+      "k": "docs"
+    }
+  ],
+  "related": [
+    "h1-one-tool",
+    "h4-context"
+  ]
+}

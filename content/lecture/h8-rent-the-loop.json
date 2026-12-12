@@ -1,0 +1,438 @@
+{
+  "id": "h8-rent-the-loop",
+  "track": "harness",
+  "order": 9,
+  "title": {
+    "en": "Rent the loop: what to buy, what to keep",
+    "zh": "租用循环：买什么，留什么"
+  },
+  "hook": {
+    "en": "Step 8 hands the loop, the history, caching and compaction to Claude Managed Agents, and keeps the tools, the gate, the caps and the checkpoints on your machine. The diff is the lesson. What a vendor can run for everyone is infrastructure, so buy it. What encodes your business is the product, so keep it.",
+    "zh": "第 8 步把循环、历史、缓存和压缩交给 Claude Managed Agents，而把工具、闸门、上限和检查点留在你自己的机器上。这个 diff 本身就是一课。厂商能替所有人运行的东西是基础设施，买下来；编码你业务的东西是产品，留在自己手里。"
+  },
+  "minutes": 24,
+  "lastChecked": "2026-12-12",
+  "credit": {
+    "en": "Step 8 of Tejas Kumar's workshop \"Build a Coding Agent Harness From an Empty Loop\" (AI Engineer Code Summit 2026). Code from TejasQ/harness-workshop, MIT. Explanations, derivations and the capstone written for this site.",
+    "zh": "Tejas Kumar 工作坊《从一个空循环构建编码智能体 harness》（AI Engineer Code Summit 2026）第 8 步。代码来自 TejasQ/harness-workshop，MIT 许可。讲解、推导和结业项目为本站原创。"
+  },
+  "stage": 8,
+  "breaks": "crash-loss",
+  "widgets": [
+    "failure-math"
+  ],
+  "narration": [
+    {
+      "focus": "managed",
+      "en": "Remember lesson 0? Restart the process and the agent forgets your name, because the memory was an array in RAM. Eight lessons later we still have that problem, just at a bigger scale: a crash mid-errand loses everything.",
+      "zh": "还记得第 0 课吗？重启进程，智能体就忘了你的名字，因为记忆只是内存里的一个数组。八课之后，这个问题还在，只是规模更大了：差事办到一半崩溃，一切都没了。"
+    },
+    {
+      "focus": "managed",
+      "en": "Step 8 moves the loop to Claude Managed Agents. Three API calls, made once: create an agent with our system prompt and tools, create an environment, open a session. From then on the session holds the history.",
+      "zh": "第 8 步把循环搬到 Claude Managed Agents。三次 API 调用，只做一次：用我们的系统提示词和工具创建一个 agent，创建一个 environment，打开一个 session。从那以后，历史由 session 保存。"
+    },
+    {
+      "focus": "messages",
+      "en": "Watch what we send now: only the newest line. Say 'My name is Ada', then 'What's my name?'. Only that second line goes up, and it still knows. The history lives on their side.",
+      "zh": "看看我们现在发送什么：只有最新的一行。先说「My name is Ada」，再问「What's my name?」。只有第二行被发上去，它照样知道。历史在对方那边。"
+    },
+    {
+      "focus": "tools",
+      "en": "But our tools never leave this laptop. They go up as custom tools, definitions only. When the agent wants one, an event arrives, our runTool runs it here, gate and all, and we send the result back.",
+      "zh": "但我们的工具从不离开这台笔记本。它们以自定义工具的形式上传，只上传定义。当 agent 想用某个工具时，会来一个事件，我们的 runTool 在本地执行它，闸门照常把关，然后把结果发回去。"
+    },
+    {
+      "focus": "budget",
+      "en": "The caps still hold. Every model request reports its usage in an event. We count it, and past the cap we send an interrupt instead of letting the session continue. Renting the loop didn't mean renting your budget.",
+      "zh": "上限照样有效。每次模型请求都会在一个事件里报告用量。我们累计它，一旦超过上限，就发送一个中断，而不是让 session 继续。租用循环不等于把预算也租出去。"
+    },
+    {
+      "focus": "loop",
+      "en": "One subtle line: when the session goes idle, check why. Idle because it's waiting for our tool result isn't done. Treat every idle as done and you'll return in the middle of a task.",
+      "zh": "有一行很微妙：session 进入空闲时，要检查原因。因为在等我们的工具结果而空闲，不算完成。把每次空闲都当成完成，你就会在任务中途返回。"
+    },
+    {
+      "focus": "gate",
+      "en": "Now read the diff the other way: which files didn't change? browser.ts, tools.ts, guardrails.ts. The domain, the gate and the caps are still yours. That is the build-versus-buy line, drawn by the code.",
+      "zh": "现在反过来读 diff：哪些文件没变？browser.ts、tools.ts、guardrails.ts。领域、闸门和上限仍然是你的。这就是自建与购买的分界线，由代码画了出来。"
+    },
+    {
+      "focus": "managed",
+      "en": "Last idea: once a harness can run unattended and stop to ask when it must, you can chain many of them. That's the software factory. Its limit isn't the agents, it's how fast checks and people can absorb what they produce.",
+      "zh": "最后一个想法：一旦一个 harness 能无人值守地运行，并在必要时停下来提问，你就可以把很多个串起来。这就是软件工厂。它的极限不在智能体，而在于检查和人能以多快的速度消化它们的产出。"
+    }
+  ],
+  "see": {
+    "en": "On branch 8, `pnpm start` looks the same. You type \"Open Hacker News and give me the top three titles\" and the same yellow tool lines appear, because the browser tools still run on your laptop. Then try the memory test from lesson 0: \"My name is Ada.\" Then \"What's my name?\" It answers Ada, even though `runAgent` sent only that second line. The conversation now lives in a session on Anthropic's side.\n\nThe cost line still prints after every model request, now fed by usage events from the session. A \"compacted\" notice can appear when the service summarises older turns. You didn't write the code for that. If a tool on the gate list is requested, your terminal still asks y/N, because the request arrives as an event and your own `runTool` handles it. Push past the step cap and the harness sends an interrupt, and the session stops.\n\nWhat changed is less visible. There is no `while (stop_reason === \"tool_use\")` loop in this file and no `messages.push`. That's the work you no longer do, and the operational responsibility you no longer carry.",
+    "zh": "在分支 8 上，`pnpm start` 看起来和以前一样。你输入「Open Hacker News and give me the top three titles」，同样的黄色工具行出现了，因为浏览器工具仍在你的笔记本上运行。然后试试第 0 课的记忆测试：「My name is Ada.」再问「What's my name?」它回答 Ada，尽管 `runAgent` 只发送了第二行。对话现在住在 Anthropic 那边的一个 session 里。\n\n每次模型请求之后仍然会打印费用行，现在的数据来自 session 发来的用量事件。当服务把较早的轮次压缩成摘要时，会出现一条「compacted」提示。这部分代码不是你写的。如果请求的是闸门名单上的工具，你的终端仍会询问 y/N，因为请求以事件的形式到达，由你自己的 `runTool` 处理。超过步数上限，harness 就发出一个中断，session 随之停止。\n\n真正的变化不那么显眼。这个文件里没有 `while (stop_reason === \"tool_use\")` 循环，也没有 `messages.push`。这些是你不再需要做的工作，也是你不再需要承担的运维责任。"
+  },
+  "inside": {
+    "en": "**1. From a loop you run to a protocol you speak.** In steps 0 to 7 you owned a state machine: call the model, check `stop_reason`, run tools, append results, repeat. In step 8 the same state machine runs on the server, and you take part in it through events. The protocol, as managed.ts uses it:\n\n| you send | the session sends | meaning |\n|---|---|---|\n| `user.message` | | a new turn: only the newest line |\n| | `agent.message` | text from the model, to print |\n| | `agent.custom_tool_use` | \"run your tool *name* with *input*\", with an id |\n| `user.custom_tool_result` | | the result for that id, with `is_error` on a throw |\n| | `span.model_request_end` | one model call finished, with its token usage |\n| | `agent.thread_context_compacted` | older turns became a summary |\n| `user.interrupt` | | stop now (our cap was passed) |\n| | `session.status_idle` + stop reason | the agent stopped: finished, or waiting on you |\n\nThe rule in lesson 1 was that every `tool_use` needs exactly one `tool_result`. It still holds, keyed by the event id. And the loop's exit condition became a check on the idle event's stop reason: `requires_action` means \"I am waiting for your tool result\", so returning there would abandon the task halfway.\n\n**2. Who holds what now.**\n\n| responsibility | steps 0–7 | step 8 |\n|---|---|---|\n| the loop | agent.ts | the service |\n| the history | an array in your process | the session, server-side |\n| caching and compaction | context.ts | the service |\n| sandbox for built-in tools | none | the environment (cloud, limited networking) |\n| tool registry and descriptions | browser.ts / coding.ts | **still yours** |\n| running your tools | tools.ts | **still yours**, on your machine |\n| the gate | guardrails.ts | **still yours** |\n| budget caps | guardrails.ts | **still yours**, enforced by interrupt |\n| checkpoints (ask_person, handover) | the harness | **still yours** |\n\nThe top half is the same for everyone. The bottom half is where your domain knowledge lives. That is the whole build-versus-buy argument in one table.\n\n**3. Why durability is worth buying: crash math.** Model failures as random events at rate λ per hour (crashes, deploys, laptop sleeps, network drops). The chance that a run of length T sees at least one is:\n\n`P(interrupted) = 1 − e^(−λT)`\n\nWith one interruption a day (λ = 1/24 per hour), a 2-hour job is interrupted with probability 1 − e^(−2/24) = 0.080, and an 8-hour job with 1 − e^(−8/24) = 0.283 (our calculation). Without durability, an interruption loses everything done so far, and you restart from zero. With the history held server-side or in a durable log, you lose only the step in flight. As agents take on longer tasks, T grows, and the exponent decides: past a few hours, crash-loss stops being an edge case. That's why \"sessions that survive a deploy\" is on the speaker's buy list.\n\n**4. Why durability needs idempotency: the replay problem.** Durable systems resume by replaying from a log. Consider the window between \"the tool ran\" and \"the result was recorded\". If the process dies inside it, the resumed run sees an unanswered tool call and runs it again. For `read_text` that's harmless. For \"pay\" or \"send\" it means paying or sending twice. The standard fix is an idempotency key: a unique id per intended effect, passed to the side-effecting service, which ignores repeats of an id it has already seen. The protocol hands you a natural key: the `custom_tool_use` event id is unique per requested call. Pass it to any tool that has side effects. At-least-once delivery plus idempotent effects gives effectively-once behaviour. Durable-execution engines such as Temporal and Restate build this split into their programming model: deterministic orchestration code that can be replayed safely, and side effects isolated in steps whose results are journaled.\n\n**5. The adapter that keeps you free.** managed.ts exports `runAgent(history, agent)` with the same signature as agent.ts, so harness.ts swaps one import. That isn't an accident. It's how you rent without lock-in. If the service changes price or terms, or a client needs data kept on their own infrastructure, you swap back. Keep the adapter thin: translate your tool definitions to custom tools, translate events to your `log`, and keep every decision in code you own.\n\n**6. Data and compliance are part of the bill.** The Managed Agents documentation (checked 2026-12-12) states that sessions are stateful and store history server-side. For that reason the service is not eligible for zero data retention or HIPAA coverage, except for self-hosted deployments. It also offers self-hosted sandboxes and a self-hosted service for compliance and data-residency needs. For regulated data, that is a first-order design input, not a footnote. Decide where the history may live before you decide who runs the loop.\n\n**7. The software factory, and why it jams.** Once a harness can run unattended and stop to ask when it must, you can run many in parallel on a queue of tickets. That's the speaker's closing vision. His own follow-up post reported a factory that had piled up 70 tickets in progress. Little's law explains why this happens. Work in progress L equals arrival rate λ times time in the system W:\n\n`L = λ · W`\n\nSuppose agents start 10 tickets a day but human review and merge clear only 3. Then 7 a day accumulate, and after 10 days 70 sit in progress, while W keeps rising (our illustration, not his numbers). The bottleneck is never the agents. It is whatever must happen after them: checks, decisions, merges. A factory is stable only if the downstream capacity μ ≥ λ. You raise μ with automated checks that people trust, or you cap λ. The phrase this site uses, checks decide, claims don't, is exactly what makes μ scale.\n\n**8. The super-harness.** The talk ends with a harness that picks among specialised harnesses (coding, browsing, general chat) or builds one for a new task. Its reliability is a mixture. If the router sends a task to the right harness with probability a, the right harness succeeds with probability s_r and a wrong one with s_w:\n\n`P(success) = a · s_r + (1 − a) · s_w`\n\nWith a = 0.9, s_r = 0.9, s_w = 0.3, that is 0.81 + 0.03 = 0.84 (our calculation). Routing accuracy multiplies everything below it, so the router needs its own evals, the same way every tool did.",
+    "zh": "**1. 从你运行的循环，变成你参与的协议。** 在第 0 到第 7 步，你掌管一台状态机：调用模型、检查 `stop_reason`、执行工具、追加结果、重复。在第 8 步，同一台状态机运行在服务器上，你通过事件参与其中。managed.ts 用到的协议如下：\n\n| 你发送 | session 发送 | 含义 |\n|---|---|---|\n| `user.message` | | 新的一轮：只有最新一行 |\n| | `agent.message` | 模型输出的文字，用于打印 |\n| | `agent.custom_tool_use` | 「用 *input* 运行你的工具 *name*」，附带一个 id |\n| `user.custom_tool_result` | | 该 id 对应的结果，抛出异常时带 `is_error` |\n| | `span.model_request_end` | 一次模型调用结束，附带 token 用量 |\n| | `agent.thread_context_compacted` | 较早的轮次变成了摘要 |\n| `user.interrupt` | | 立即停止（我们的上限已超过） |\n| | `session.status_idle` + 停止原因 | agent 停下了：已完成，或在等你 |\n\n第 1 课的规则是每个 `tool_use` 恰好需要一个 `tool_result`。它依然成立，只是改为按事件 id 对应。循环的退出条件变成了检查空闲事件的停止原因：`requires_action` 的意思是「我在等你的工具结果」，在那里返回就等于把任务丢在半路。\n\n**2. 现在各自负责什么。**\n\n| 职责 | 第 0–7 步 | 第 8 步 |\n|---|---|---|\n| 循环 | agent.ts | 服务 |\n| 历史 | 你进程里的一个数组 | session，在服务端 |\n| 缓存与压缩 | context.ts | 服务 |\n| 内置工具的沙箱 | 无 | environment（云端，受限网络） |\n| 工具注册表与描述 | browser.ts / coding.ts | **仍然是你的** |\n| 执行你的工具 | tools.ts | **仍然是你的**，在你的机器上 |\n| 闸门 | guardrails.ts | **仍然是你的** |\n| 预算上限 | guardrails.ts | **仍然是你的**，通过中断执行 |\n| 检查点（ask_person、交接） | harness | **仍然是你的** |\n\n上半部分对所有人都一样。下半部分是你的领域知识所在。整个自建还是购买的论证，就在这一张表里。\n\n**3. 为什么持久化值得买：崩溃数学。** 把故障建模为每小时速率为 λ 的随机事件（崩溃、部署、笔记本休眠、断网）。一次时长为 T 的运行至少遇到一次故障的概率是：\n\n`P(interrupted) = 1 − e^(−λT)`\n\n如果每天中断一次（λ = 每小时 1/24），一个 2 小时的任务被中断的概率是 1 − e^(−2/24) = 0.080，一个 8 小时的任务是 1 − e^(−8/24) = 0.283（本站计算）。没有持久化，一次中断就会丢掉到目前为止的所有工作，你要从零开始。如果历史保存在服务端或持久日志里，你只会丢掉正在进行的那一步。随着智能体承担的任务越来越长，T 在增大，而指数决定了结果：超过几个小时，崩溃丢失就不再是边缘情况。这就是为什么「能挺过部署的 session」在讲者的购买清单上。\n\n**4. 为什么持久化需要幂等：重放问题。** 持久化系统通过从日志重放来恢复。考虑「工具已执行」和「结果已记录」之间的那个窗口。如果进程恰好在这个窗口里死掉，恢复后的运行会看到一个尚未回答的工具调用，于是再执行一次。对 `read_text` 来说无害。对「付款」或「发送」来说，就是付两次、发两次。标准做法是幂等键：每个预期效果一个唯一 id，传给有副作用的服务，服务对已经见过的 id 不再重复执行。这套协议直接给了你一个天然的键：`custom_tool_use` 事件的 id 对每次请求的调用都是唯一的。把它传给任何有副作用的工具。至少一次投递加上幂等的效果，就得到实际上恰好一次的行为。Temporal、Restate 这类持久化执行引擎把这种划分做进了编程模型：可以安全重放的确定性编排代码，加上被隔离在步骤里、结果被记入日志的副作用。\n\n**5. 让你保持自由的适配器。** managed.ts 导出的 `runAgent(history, agent)` 与 agent.ts 的签名相同，所以 harness.ts 只需换一处导入。这不是巧合，而是租用却不被锁定的方法。如果服务改了价格或条款，或者某个客户要求数据留在自己的基础设施上，你就换回来。让适配器保持薄薄一层：把你的工具定义翻译成自定义工具，把事件翻译到你的 `log`，所有决策都留在你自己掌握的代码里。\n\n**6. 数据与合规也是账单的一部分。** Managed Agents 文档（2026-12-12 查阅）写明，session 是有状态的，历史保存在服务端。因此该服务不符合零数据保留或 HIPAA 的适用条件，自托管部署除外。它也提供自托管沙箱和自托管服务，以满足合规和数据驻留需求。对受监管的数据来说，这是首要的设计输入，而不是脚注。在决定由谁运行循环之前，先决定历史可以存放在哪里。\n\n**7. 软件工厂，以及它为什么会堵。** 一旦一个 harness 能无人值守地运行、并在必要时停下来提问，你就可以在一个工单队列上并行运行很多个。这是讲者收尾时的愿景。他后来的文章写到，自己的工厂积压了 70 个进行中的工单。利特尔法则解释了为什么会这样。在制品数量 L 等于到达速率 λ 乘以在系统中停留的时间 W：\n\n`L = λ · W`\n\n假设智能体每天开工 10 个工单，而人工审查和合并每天只能完成 3 个。那么每天积压 7 个，10 天后就有 70 个停在进行中，W 也在不断上升（本站示例，不是他的数据）。瓶颈从来不在智能体，而在它们之后必须发生的事：检查、决策、合并。只有下游处理能力 μ ≥ λ 时，工厂才稳定。要么用人们信得过的自动化检查提高 μ，要么限制 λ。本站说的「由检查裁决，而不是由声称裁决」，正是让 μ 能够扩展的东西。\n\n**8. 超级 harness。** 讲座以这样一个 harness 收尾：它在专门的 harness（编码、浏览、通用聊天）之间挑选，或者为新任务现搭一个。它的可靠性是一个混合。如果路由器把任务分给正确 harness 的概率是 a，正确的 harness 成功率是 s_r，错误的是 s_w：\n\n`P(success) = a · s_r + (1 − a) · s_w`\n\n当 a = 0.9、s_r = 0.9、s_w = 0.3 时，结果是 0.81 + 0.03 = 0.84（本站计算）。路由准确率会乘到它下面的一切上，所以路由器也需要自己的评测，就像每个工具都需要一样。"
+  },
+  "why": {
+    "en": "**Why rent anything after building it all?** Because building it showed you which parts are hard in a generic way and which are hard in your way. The loop, history persistence, caching, compaction, resumable streams and sandboxes are hard for everyone in the same way. A vendor that runs them for many customers will harden them faster than you can, and takes responsibility when they fail. The registry, the gates, the phases, the budgets and the checkpoints are hard in your own way, and no vendor can write them for you. The speaker's summary is that he'd buy the first list and write the second.\n\n**Why custom tools instead of letting the service run everything?** The environment can run built-in tools in a sandbox, but this harness's tools need the person's browser key and the person's terminal. Running them locally keeps secrets local, keeps the gate in your process, and means the service only ever sees definitions and results. It's also why the environment uses limited networking: the harness's tools don't need the sandbox, so it is closed to the internet.\n\n**Why keep the same runAgent signature?** So the decision is reversible. If renting turns out to be wrong for a workload (data residency, price, latency, a feature you need), the cost of going back is one import. Reversible decisions can be made quickly. Irreversible ones deserve weeks.\n\n**Why enforce caps with an interrupt rather than trusting the service's own limits?** Because the budget encodes your tolerance for spend on your task, and it must hold whatever the backend. Counting usage from `span.model_request_end` events and interrupting keeps one budget implementation working for the hand-built loop and the rented one. When you move infrastructure, your policy should move with you unchanged.\n\n**Why end the course on factories?** Because it's where the course's ideas compound. Unattended work needs caps, gates that call a person, phases with checked notes, and evals that let you trust the result. Lessons 3, 5 and every \"checks decide\" box were building the preconditions for leaving a harness running. The factory jam shows the last lesson: once generation is cheap, the scarce resource is verification.",
+    "zh": "**既然全都自己搭过了，为什么还要租？** 因为自己搭一遍，你才看清哪些部分的难是通用的，哪些部分的难是你特有的。循环、历史持久化、缓存、压缩、可恢复的流和沙箱，对所有人来说都难在同样的地方。一个替许多客户运行它们的厂商，会比你更快把它们打磨可靠，并在它们出故障时承担责任。注册表、闸门、阶段、预算和检查点，难在你自己的方式上，没有哪个厂商能替你写。讲者的总结是：第一类他愿意买，第二类他自己写。\n\n**为什么用自定义工具，而不是让服务运行一切？** environment 可以在沙箱里运行内置工具，但这个 harness 的工具需要这个人的浏览器密钥和这个人的终端。在本地运行它们，能让密钥留在本地、让闸门留在你的进程里，服务看到的永远只有定义和结果。这也是 environment 使用受限网络的原因：harness 的工具不需要沙箱，所以沙箱对互联网关闭。\n\n**为什么保持同样的 runAgent 签名？** 为了让这个决定可以撤回。如果租用对某类工作并不合适（数据驻留、价格、延迟、你需要的某个功能），回退的代价只是一处导入。可撤回的决定可以快速做出；不可撤回的值得花上几周。\n\n**为什么用中断来执行上限，而不是相信服务自带的限制？** 因为预算编码的是你对这项任务的花费容忍度，无论后端是什么都必须成立。从 `span.model_request_end` 事件累计用量并发送中断，就能让同一套预算实现在手搭循环和租用循环上都有效。当你迁移基础设施时，你的策略应该原封不动地跟着走。\n\n**为什么课程以工厂收尾？** 因为课程里的各种思想在那里叠加起来。无人值守的工作需要上限、会叫人的闸门、带检查笔记的阶段，以及让你信得过结果的评测。第 3 课、第 5 课和每一个「由检查裁决」的方框，都是在为让 harness 持续运行搭建前提条件。工厂的堵塞展示了最后一课：一旦生成变得便宜，稀缺的资源就是验证。"
+  },
+  "rule": {
+    "en": "Buy what is the same for everyone (the loop, sessions, durability, caching, compaction, sandboxes) behind an adapter you can swap back. Keep what encodes your business (tools, gates, phases, budgets, checkpoints, evals) in code you own.",
+    "zh": "对所有人都一样的东西（循环、session、持久化、缓存、压缩、沙箱）就买，并放在一个能换回来的适配器后面。编码你业务的东西（工具、闸门、阶段、预算、检查点、评测）留在你自己掌握的代码里。"
+  },
+  "trap": {
+    "en": "**The trap is believing you rented the responsibility along with the loop.** The service now runs the loop. It doesn't know that \"pay\" is irreversible for your user, or that your audit tool must never touch source data, or that a phase note without record IDs is worthless. If you let the convenience of a managed agent pull your policy into its configuration, or drop it, you've rented the part you were supposed to keep.\n\nFour concrete forms:\n\n- **Treating every idle as done.** Return on `session.status_idle` without checking for `requires_action` and your harness abandons tasks mid-tool-call, while the session waits forever for a result.\n- **Replaying side effects.** Adding retries or resume logic without idempotency keys turns one payment into two. Durability without idempotency is a duplicate-action generator.\n- **Ignoring where the history lives.** Server-side sessions are the feature, and also a data-retention decision. For regulated or client data, check retention and residency before the first session, not after the audit.\n- **Building a factory before the checks.** Starting many unattended agents before automated checks exist just moves the pile from \"not started\" to \"in progress\". The work in progress grows at λ − μ per day, and every stale ticket is more context someone must rebuild later.",
+    "zh": "**陷阱在于以为租了循环，责任也一起租出去了。** 现在由服务运行循环。它不知道「付款」对你的用户是不可撤销的，不知道你的审计工具绝不能碰源数据，也不知道一份没有记录 ID 的阶段笔记毫无价值。如果你任由托管智能体的便利把你的策略拉进它的配置里，或者干脆丢掉，你就把本该留下的那部分也租出去了。\n\n四种具体形式：\n\n- **把每次空闲都当成完成。** 在 `session.status_idle` 时返回，却不检查是否为 `requires_action`，你的 harness 就会在工具调用中途丢下任务，而 session 永远在等一个结果。\n- **重放副作用。** 加了重试或恢复逻辑却没有幂等键，一次付款就变成两次。没有幂等的持久化，就是一台重复动作生成器。\n- **忽视历史存放在哪里。** 服务端 session 是这项功能本身，同时也是一个数据保留决定。对于受监管或客户的数据，要在第一个 session 之前就核查保留和驻留规定，而不是等审计之后。\n- **检查还没有就先建工厂。** 在自动化检查到位之前就启动大量无人值守的智能体，只是把堆积从「未开始」挪到「进行中」。在制品每天以 λ − μ 的速度增长，每一个陈旧的工单，都是日后有人必须重建的上下文。"
+  },
+  "analogy": {
+    "en": "Moving a restaurant into a food hall. The hall provides the space, power, cleaning, card machines and security. You bring the menu, the recipes, the tasting before each plate goes out, and the decision of what you refuse to serve. If the hall closes, you can take your kitchen elsewhere, because it was never built into their walls.",
+    "zh": "把一家餐厅搬进美食广场。广场提供场地、电力、清洁、刷卡机和安保。你带来菜单、菜谱、出餐前的试味，以及哪些菜你拒绝供应的决定。如果广场关门，你可以把厨房搬到别处，因为它从来没有砌进人家的墙里。"
+  },
+  "analogyBreaks": {
+    "en": "In a food hall your customers' conversations don't stay with the hall. In a managed session the whole history, including everything your tools returned, is stored by the provider. The analogy hides the data-residency question, which for regulated work can decide the whole design.",
+    "zh": "在美食广场里，你顾客的谈话不会留在广场。在托管 session 里，整个历史，包括你的工具返回的一切，都由提供方保存。这个比喻掩盖了数据驻留的问题，而对受监管的工作来说，这个问题可能决定整个设计。"
+  },
+  "experts": {
+    "en": "**Build to learn, buy to ship, keep what's yours.** The speaker's position, stated in the talk and his companion post: after writing every piece by hand, he'd happily buy the loop, caching, compaction, sessions that survive deploys and resumable streams, because they are the same for everyone. He'd write the tool registry, gates, phases, checkpoints and budgets himself, because they are his domain. He also pointed to similar products (AWS AgentCore, Cloudflare Think, Temporal and Restate for durable execution). That signals the boundary is an industry pattern, not one vendor's pitch. The general heuristic: rent what has economies of scale, own what has knowledge of your domain.\n\n**Harnesses for long tasks are about handoffs, not heroics.** Anthropic's engineering post on effective harnesses for long-running agents (November 2025) describes a design in which an initializer session sets up the project, with a feature list, a setup script and a first git commit. Every later session then works on one feature, tests it end to end and leaves a progress file and a commit. The point is that a fresh session can recover state quickly from artifacts, not from a giant context. Step 8 makes history durable on the server. That post makes progress durable in the repository. Strong builders do both: a session that survives crashes, and artifacts (notes, commits, checks) that survive the session.\n\n**Durable execution is an old idea applied to a new workload.** The workflow-engine view (Temporal's, Restate's) separates deterministic orchestration, which can be replayed from an event history, from side-effecting steps, which run once and have their results recorded. An agent loop maps onto it neatly. The model call and each tool call are steps. The decision of what to do next is orchestration, made deterministic by replaying recorded results. Seen this way, \"my agent crashed and lost its place\" is a solved problem in distributed systems, and you should reach for the solution instead of inventing one.\n\n**Generation is cheap; verification is the bottleneck.** Andrej Karpathy's framing of human–AI work as a generation–verification loop, where the goal is to make verification fast and easy, explains the factory jam better than any agent metric. The speaker's own follow-up about a factory with 70 tickets in progress is the field report. The fix isn't more agents. It's checks that let people approve with confidence, and limits on how much work is allowed to start. This site's phrase for it, checks decide, claims don't, is the design rule for the factory floor.\n\n**Reversibility as a decision speed rule.** Experienced engineers spend little time on decisions they can reverse cheaply and a lot on ones they can't. The same-signature adapter makes \"use a managed agent\" a cheap, reversible decision. Where the history lives, and what your tools are allowed to do, are the expensive ones. Spend your thinking there.",
+    "zh": "**为学习而自建，为交付而购买，留住属于你的。** 讲者在讲座和配套文章中表明的立场是：亲手写过每一部分之后，他乐意购买循环、缓存、压缩、能挺过部署的 session 和可恢复的流，因为这些对所有人都一样。工具注册表、闸门、阶段、检查点和预算，他会自己写，因为那是他的领域。他还提到了类似的产品（AWS AgentCore、Cloudflare Think，以及用于持久化执行的 Temporal 和 Restate）。这表明这条分界线是行业模式，而不是某一家厂商的推销。一般的经验法则是：有规模经济的就租，承载你领域知识的就自己拥有。\n\n**长任务的 harness 靠的是交接，而不是逞强。** Anthropic 关于长时间运行智能体的有效 harness 的工程文章（2025 年 11 月）描述了这样一种设计：由一个初始化 session 搭建项目，包括功能清单、设置脚本和第一次 git 提交。之后的每个 session 只做一个功能，端到端测试它，并留下一份进度文件和一次提交。要点是，新 session 能从这些产物里快速恢复状态，而不是从一个巨大的上下文里恢复。第 8 步让历史在服务端持久保存，那篇文章让进度在仓库里持久保存。厉害的构建者两者都做：一个能挺过崩溃的 session，以及能比 session 活得更久的产物（笔记、提交、检查）。\n\n**持久化执行是把老思路用在新的工作负载上。** 工作流引擎的视角（Temporal 的、Restate 的）把可以从事件历史重放的确定性编排，与只执行一次、结果被记录下来的副作用步骤分开。智能体循环可以很自然地映射上去。模型调用和每次工具调用都是步骤。决定下一步做什么是编排，通过重放已记录的结果而变得确定。这样看，「我的智能体崩溃后找不到进度了」在分布式系统里是个已经解决的问题，你应该直接拿来那个解法，而不是自己发明一个。\n\n**生成便宜，验证才是瓶颈。** Andrej Karpathy 把人与 AI 的协作描述为一个生成-验证循环，目标是让验证又快又容易。这个说法比任何智能体指标都更能解释工厂为什么会堵。讲者自己那篇关于工厂积压 70 个进行中工单的后续文章，就是来自现场的报告。解法不是更多智能体，而是让人能放心批准的检查，以及对允许开工的工作量设限。本站对此的说法，由检查裁决，而不是由声称裁决，就是工厂车间的设计规则。\n\n**以可逆性决定决策速度。** 有经验的工程师在能低成本撤回的决定上花很少时间，在撤不回的决定上花很多时间。签名相同的适配器让「用托管智能体」成为一个便宜、可撤回的决定。历史存放在哪里、你的工具被允许做什么，才是昂贵的决定。把你的思考花在那里。"
+  },
+  "decisions": [
+    {
+      "choice": {
+        "en": "Rent the loop, history, caching and compaction from a managed agent service.",
+        "zh": "从托管智能体服务租用循环、历史、缓存和压缩。"
+      },
+      "alternatives": {
+        "en": "Keep the hand-built loop and add persistence yourself (a database per session, or a Durable Object per session as in the speaker's blog); wrap the hand-built loop in a durable-execution engine such as Temporal or Restate.",
+        "zh": "保留手搭循环，自己加持久化（每个 session 一个数据库，或者像讲者博客那样每个 session 一个 Durable Object）；把手搭循环包进 Temporal 或 Restate 这样的持久化执行引擎。"
+      },
+      "tradeoff": {
+        "en": "The least code and operations, versus control over where data lives, how compaction behaves and what it costs. Self-hosting persistence is more work but keeps the history in your infrastructure.",
+        "zh": "代码和运维最少，代价是失去对数据存放位置、压缩行为和成本的控制。自己托管持久化工作量更大，但能把历史留在你自己的基础设施里。"
+      },
+      "wrongWhen": {
+        "en": "The data may not be stored by a third party (regulated, classified or client-restricted). Then use a self-hosted option or own the persistence.",
+        "zh": "数据不能由第三方存储（受监管、涉密或客户限制）。这时要用自托管方案，或者自己负责持久化。"
+      }
+    },
+    {
+      "choice": {
+        "en": "Your tools run locally as custom tools; the service sees only definitions and results.",
+        "zh": "你的工具作为自定义工具在本地运行；服务只看到定义和结果。"
+      },
+      "alternatives": {
+        "en": "Run tools inside the managed sandbox; expose them through an MCP server the service connects to.",
+        "zh": "在托管沙箱里运行工具；通过一个由服务连接的 MCP 服务器暴露工具。"
+      },
+      "tradeoff": {
+        "en": "Secrets and the gate stay in your process, but your machine must be online for the session to progress. A sandbox runs unattended but needs secrets and policy moved into it.",
+        "zh": "密钥和闸门留在你的进程里，但你的机器必须在线，session 才能推进。沙箱可以无人值守运行，但需要把密钥和策略搬进去。"
+      },
+      "wrongWhen": {
+        "en": "Jobs must run while your laptop is closed. Then move tools to a server you control (an MCP server or a worker) and keep the gate there.",
+        "zh": "任务必须在你合上笔记本时也能运行。这时把工具迁到你掌控的服务器上（MCP 服务器或 worker），并把闸门也放在那里。"
+      }
+    },
+    {
+      "choice": {
+        "en": "Enforce your own step and token caps by counting usage events and sending user.interrupt.",
+        "zh": "通过累计用量事件并发送 user.interrupt，执行你自己的步数和 token 上限。"
+      },
+      "alternatives": {
+        "en": "Rely on the service's limits; set spend limits at the account level only; no caps for trusted jobs.",
+        "zh": "依赖服务自带的限制；只在账户层面设置花费上限；对可信任务不设上限。"
+      },
+      "tradeoff": {
+        "en": "One budget policy across backends, versus a little more code. Account limits are a backstop, not a per-task policy.",
+        "zh": "跨后端统一的一套预算策略，代价是多一点代码。账户上限是兜底，不是按任务的策略。"
+      },
+      "wrongWhen": {
+        "en": "Never wrong to have them. Wrong only if you set them so tight that legitimate long tasks are always interrupted, and phases (lesson 5) are the fix for that.",
+        "zh": "设上限永远不会错。只有设得太紧、让正常的长任务总被打断时才算错，而解决办法是阶段（第 5 课）。"
+      }
+    }
+  ],
+  "code": {
+    "file": "managed.ts",
+    "lang": "ts",
+    "src": "https://github.com/TejasQ/harness-workshop/blob/8/managed.ts",
+    "lines": [
+      {
+        "c": "let session: Promise<string> | undefined;",
+        "n": {
+          "en": "A promise, not an id: concurrent first calls share one start-up instead of creating two sessions.",
+          "zh": "存的是 promise 而不是 id：并发的首次调用共享同一次启动，而不会创建两个 session。"
+        }
+      },
+      {
+        "c": ""
+      },
+      {
+        "c": "async function start(agent: Agent) {"
+      },
+      {
+        "c": "  const tools = agent.tools.map(({ definition }) => ({ type: \"custom\" as const, name: definition.name, description: definition.description ?? \"\", input_schema: { ... } }));",
+        "n": {
+          "en": "Only definitions go up. Each tool's run function never leaves this machine, and neither do the secrets it uses.",
+          "zh": "只上传定义。每个工具的 run 函数从不离开这台机器，它用到的密钥也一样。"
+        }
+      },
+      {
+        "c": "  const made = await client.beta.agents.create({ name: \"harness-workshop\", model: MODEL, system: agent.system, tools });",
+        "n": {
+          "en": "Agent = model + system prompt + tools: the same three things your Agent object always held.",
+          "zh": "Agent = 模型 + 系统提示词 + 工具：正是你的 Agent 对象一直持有的三样东西。"
+        }
+      },
+      {
+        "c": "  const environment = await client.beta.environments.create({ name: \"harness-workshop\", config: { type: \"cloud\", networking: { type: \"limited\" } } });",
+        "n": {
+          "en": "Our tools run locally, so the sandbox needs no internet. Least privilege by default.",
+          "zh": "我们的工具在本地运行，所以沙箱不需要互联网。默认最小权限。"
+        }
+      },
+      {
+        "c": "  const { id } = await client.beta.sessions.create({ agent: made.id, environment_id: environment.id });"
+      },
+      {
+        "c": "  return id;"
+      },
+      {
+        "c": "}"
+      },
+      {
+        "c": ""
+      },
+      {
+        "c": "export async function runAgent(history: History, agent: Agent): Promise<string> {",
+        "n": {
+          "en": "Same signature as agent.ts. harness.ts swaps one import, which makes renting a reversible decision.",
+          "zh": "签名与 agent.ts 相同。harness.ts 只换一处导入，这让租用成为一个可撤回的决定。"
+        }
+      },
+      {
+        "c": "  session ??= start(agent);"
+      },
+      {
+        "c": "  const id = await session;"
+      },
+      {
+        "c": "  const used = budget();",
+        "n": {
+          "en": "Your budget, unchanged from lesson 3, now fed by events instead of response objects.",
+          "zh": "你的预算，和第 3 课一模一样，只是现在由事件而不是响应对象来喂数据。"
+        }
+      },
+      {
+        "c": "  let last = \"\";"
+      },
+      {
+        "c": "  const stream = await client.beta.sessions.events.stream(id);",
+        "n": {
+          "en": "Open the stream before sending, so no event can arrive before you're listening.",
+          "zh": "先打开流再发送，这样就不会有事件在你开始监听之前到达。"
+        }
+      },
+      {
+        "c": "  await client.beta.sessions.events.send(id, { events: [{ type: \"user.message\", content: [{ type: \"text\", text: String(history.at(-1)?.content) }] }] });",
+        "n": {
+          "en": "Only the newest line. The session already holds every earlier turn: memory moved from your RAM to their storage.",
+          "zh": "只发最新一行。session 已经保存了之前的每一轮：记忆从你的内存搬到了对方的存储。"
+        }
+      },
+      {
+        "c": "  for await (const event of stream) {"
+      },
+      {
+        "c": "    if (event.type === \"agent.message\") { last = ...; agent.log(`\\nai> ${last}`); }"
+      },
+      {
+        "c": "    if (event.type === \"agent.custom_tool_use\") await answer(id, event.id, event.name, event.input, agent);",
+        "n": {
+          "en": "The lesson 1 contract as events: one result per request, matched by id. event.id is also a natural idempotency key for side-effecting tools.",
+          "zh": "第 1 课的约定变成了事件：每个请求一个结果，按 id 对应。event.id 也是有副作用的工具天然的幂等键。"
+        }
+      },
+      {
+        "c": "    if (event.type === \"agent.thread_context_compacted\") agent.log(\"\\n! compacted: older turns are now a summary\");"
+      },
+      {
+        "c": "    if (event.type === \"span.model_request_end\") used.count(cost(event.model_usage, agent.log));"
+      },
+      {
+        "c": "    if (event.type === \"span.model_request_end\" && used.spent()) {",
+        "n": {
+          "en": "Your caps over their loop. Infrastructure moved; policy didn't.",
+          "zh": "用你的上限管住他们的循环。基础设施迁走了，策略没有。"
+        }
+      },
+      {
+        "c": "      await client.beta.sessions.events.send(id, { events: [{ type: \"user.interrupt\" }] });"
+      },
+      {
+        "c": "    }"
+      },
+      {
+        "c": "    if (event.type === \"session.status_idle\" && event.stop_reason?.type !== \"requires_action\") return last;",
+        "n": {
+          "en": "Idle while waiting for your tool result is not done. This one condition is the old while (stop_reason === \"tool_use\") turned inside out.",
+          "zh": "在等你的工具结果时的空闲不算完成。这一个条件，就是旧的 while (stop_reason === \"tool_use\") 翻了个面。"
+        }
+      },
+      {
+        "c": "    if (event.type === \"session.status_terminated\") return last;"
+      },
+      {
+        "c": "  }"
+      },
+      {
+        "c": "  return last;"
+      },
+      {
+        "c": "}"
+      },
+      {
+        "c": ""
+      },
+      {
+        "c": "async function answer(id: string, toolUseId: string, name: string, input: Input, agent: Agent) {"
+      },
+      {
+        "c": "  const result = await runTool(agent.tools, name, input).then(",
+        "n": {
+          "en": "The same runTool, so the same gate asks. A thrown \"no\" becomes is_error, exactly as before.",
+          "zh": "同一个 runTool，所以同一个闸门照样询问。抛出的「no」变成 is_error，和以前完全一样。"
+        }
+      },
+      {
+        "c": "    (text) => ({ text, is_error: false }),"
+      },
+      {
+        "c": "    (error) => ({ text: String(error), is_error: true }),"
+      },
+      {
+        "c": "  );"
+      },
+      {
+        "c": "  await client.beta.sessions.events.send(id, { events: [{ type: \"user.custom_tool_result\", custom_tool_use_id: toolUseId, content: [{ type: \"text\", text: result.text }], is_error: result.is_error }] });"
+      },
+      {
+        "c": "}"
+      }
+    ]
+  },
+  "apply": {
+    "en": "**Run the workshop step.**\n\n```\ngit clone https://github.com/TejasQ/harness-workshop && cd harness-workshop\npnpm install && cp .env.example .env\ngit checkout 8 && git show 8:CHANGELOG.md\ngit diff 7 8 -- '*.ts'\npnpm start\n```\n\nTry \"My name is Ada.\", then \"What's my name?\", and watch only the newest line go up. Or rebuild it: check out branch 7, paste the step 8 prompt into Claude Code, compare with `git diff 8 -- '*.ts'`. Then answer one question from the diff alone: which files did not change, and what does each of them encode?\n\n**Two checks to add.** Checks decide, claims don't.\n1. *Idle check.* Add a fake tool that sleeps 5 seconds and returns \"ok\". Ask the agent to call it twice and then answer. The check confirms the final answer arrives after both results. If your loop returns early on idle, this test fails.\n2. *Cap check.* Set `MAX_STEPS` to 3 and give a long task. The check confirms a `user.interrupt` was sent and the session stopped, by logging events.\n\n**Capstone: an audit-evidence harness you could defend.** Build the domain you designed in lesson 7, on the stack from this course, and make every claim checkable.\n\n- **Domain.** A CSV export of obligations or disbursements for one fund and period (synthetic or sanitised), with 10 planted exceptions: duplicate payments, missing document numbers, postings after the period's cut-off, and amounts over a threshold without approval.\n- **Registry.** `query_csv` (read-only, 500-row cap), `sample` (with a seed), `flag_exception` and `write_workpaper` (drafts only). No tool can change source data.\n- **Policy.** `ask_person` for materiality and population definition. Every exception cites row IDs and the query used.\n- **Phases.** One per assertion (existence, completeness, accuracy, cut-off), each returning a five-line note and its exceptions.\n- **Budget.** 25 steps and 300,000 tokens per phase, and a dollar ceiling for the whole run.\n- **Backend decision, written down.** Run it on the hand-built loop first. Then decide in writing whether this data may sit in a managed session. Given the documented retention terms, real controlled data probably means the hand-built loop, a local model (lesson 6) or a self-hosted option.\n- **Eval.** Run 5 times. Pass if at least 9 of 10 planted exceptions are flagged in every run, no invented exceptions appear, and every flagged row ID exists. Report the pass rate, the mean cost and the worst run.\n- **Durability drill.** Kill the process mid-phase. Show what was lost. Then make phase notes and exception files durable on disk, so that a rerun skips finished phases. Write the rerun rule: a phase is done if its note exists and its check passes.\n\nWhen it passes, you have built and can explain every layer: loop, tools, registry, gates, budgets, context, phases, model choice, domain and backend. Each one has a check that proves it works.",
+    "zh": "**运行工作坊这一步。**\n\n```\ngit clone https://github.com/TejasQ/harness-workshop && cd harness-workshop\npnpm install && cp .env.example .env\ngit checkout 8 && git show 8:CHANGELOG.md\ngit diff 7 8 -- '*.ts'\npnpm start\n```\n\n试试先说「My name is Ada.」，再问「What's my name?」，观察只有最新一行被发上去。或者自己重建：检出分支 7，把第 8 步的提示词粘贴进 Claude Code，再用 `git diff 8 -- '*.ts'` 对比。然后只凭 diff 回答一个问题：哪些文件没变，它们各自编码了什么？\n\n**加两项检查。** 由检查裁决，而不是由声称裁决。\n1. *空闲检查。* 加一个假工具，睡 5 秒后返回「ok」。让智能体调用它两次再作答。检查：确认最终答案在两个结果之后才到达。如果你的循环在空闲时提前返回，这个测试就会失败。\n2. *上限检查。* 把 `MAX_STEPS` 设为 3，给一个长任务。检查：通过记录事件，确认发送了 `user.interrupt`，并且 session 停了下来。\n\n**结业项目：一个你能为之辩护的审计证据 harness。** 在本课程的技术栈上，搭建你在第 7 课设计的那个领域，并让每一个说法都可以检查。\n\n- **领域。** 某个基金某个期间的债务或支付 CSV 导出（合成或脱敏数据），植入 10 个异常：重复付款、缺少单据编号、截止日之后过账，以及超过阈值却没有审批的金额。\n- **注册表。** `query_csv`（只读，最多 500 行）、`sample`（带种子）、`flag_exception` 和 `write_workpaper`（只能写草稿）。没有任何工具能修改源数据。\n- **策略。** 重要性水平和总体定义用 `ask_person`。每个异常都引用行 ID 和所用的查询。\n- **阶段。** 每个认定（存在性、完整性、准确性、截止性）一个阶段，各自返回一份五行笔记和自己的异常。\n- **预算。** 每个阶段 25 步、30 万 token，整次运行再设一个美元上限。\n- **后端决定，要写下来。** 先在手搭循环上跑。然后书面决定这份数据能否放进托管 session。按文档写明的保留条款，真实的受控数据大概率意味着用手搭循环、本地模型（第 6 课）或自托管方案。\n- **评测。** 跑 5 次。每次都标出 10 个植入异常中的至少 9 个、没有编造的异常、每个被标出的行 ID 都真实存在，才算通过。报告通过率、平均费用和最差的一次。\n- **持久化演练。** 在阶段中途杀掉进程。展示丢失了什么。然后把阶段笔记和异常文件持久保存到磁盘，让重跑时跳过已完成的阶段。写下重跑规则：一个阶段的笔记存在、且其检查通过，才算完成。\n\n当它通过时，你就亲手搭建了每一层，并且能讲清楚：循环、工具、注册表、闸门、预算、上下文、阶段、模型选择、领域和后端。每一层都有一项证明它有效的检查。"
+  },
+  "claudeCode": {
+    "href": "/loop/subagents",
+    "label": {
+      "en": "How Claude Code hands work to subagents and background sessions",
+      "zh": "Claude Code 如何把工作交给子智能体和后台会话"
+    }
+  },
+  "check": [
+    {
+      "q": {
+        "en": "After step 8, which parts of the harness would you still have to change to move from browsing errands to your audit domain, and which would you not touch?",
+        "zh": "第 8 步之后，要从浏览差事转到你的审计领域，harness 的哪些部分还得改，哪些不用碰？"
+      },
+      "a": {
+        "en": "You change the registry, the system prompt, the gate list and the checkpoints (the domain files). You don't touch managed.ts or the loop, history, caching and compaction the service provides. That split is the build-versus-buy line.",
+        "zh": "要改的是注册表、系统提示词、闸门名单和检查点（也就是领域文件）。不用碰 managed.ts，也不用碰服务提供的循环、历史、缓存和压缩。这种划分就是自建与购买的分界线。"
+      }
+    },
+    {
+      "q": {
+        "en": "Why does runAgent check the idle event's stop reason instead of returning on any idle?",
+        "zh": "为什么 runAgent 要检查空闲事件的停止原因，而不是一空闲就返回？"
+      },
+      "a": {
+        "en": "Because the session goes idle when it is waiting for a custom tool result (requires_action). Returning then would abandon the task mid-step, and the session would wait for a result that never comes. Only idle for another reason means the agent has finished.",
+        "zh": "因为 session 在等待自定义工具结果时也会进入空闲（requires_action）。那时返回就会在半路丢下任务，session 会一直等一个永远不会来的结果。只有因为其他原因的空闲，才说明智能体已经完成。"
+      }
+    },
+    {
+      "q": {
+        "en": "A process dies after a pay tool ran but before its result was sent. What happens on resume, and how do you prevent damage?",
+        "zh": "一个付款工具已经执行，但结果还没发出去，进程就死了。恢复时会发生什么？如何防止损失？"
+      },
+      "a": {
+        "en": "On resume the call looks unanswered and may be run again, so the person pays twice. Pass an idempotency key, such as the custom_tool_use event id, to the payment service so it ignores a repeat of the same id. At-least-once delivery plus idempotent effects gives effectively-once behaviour.",
+        "zh": "恢复时这个调用看起来还没有回答，可能会被再执行一次，于是付了两次。把一个幂等键（比如 custom_tool_use 事件的 id）传给支付服务，让它忽略同一个 id 的重复请求。至少一次投递加上幂等的效果，就得到实际上恰好一次的行为。"
+      }
+    },
+    {
+      "q": {
+        "en": "With one interruption per day on average, how likely is a 6-hour job to be interrupted, and why does that argue for buying durability?",
+        "zh": "平均每天中断一次，一个 6 小时的任务被中断的概率是多少？为什么这支持购买持久化？"
+      },
+      "a": {
+        "en": "1 − e^(−6/24) ≈ 0.22, so about one run in five. Without durability each interruption loses all prior work. As tasks get longer the risk climbs toward certainty, while durable history caps the loss at one step. That reliability is generic, the same for everyone, which is what you buy.",
+        "zh": "1 − e^(−6/24) ≈ 0.22，大约每五次运行就有一次。没有持久化，每次中断都会丢掉之前的全部工作。任务越长，风险越趋近于必然，而持久化的历史把损失限制在一步之内。这种可靠性是通用的，对所有人都一样，这正是你应该买的东西。"
+      }
+    },
+    {
+      "q": {
+        "en": "Your agents open 12 tickets a day and review clears 4. Using Little's law, what happens, and what are the two ways to fix it?",
+        "zh": "你的智能体每天开 12 个工单，审查每天处理 4 个。用利特尔法则分析会发生什么？有哪两种修复办法？"
+      },
+      "a": {
+        "en": "Work in progress grows by 8 a day without limit, and the time in the system W keeps rising, so the factory jams. Fix it by raising review capacity μ (automated checks people trust, so approval is fast) or by capping the arrival rate λ to what review can clear. More agents make it worse.",
+        "zh": "在制品每天增加 8 个，没有上限，在系统中停留的时间 W 不断上升，工厂就堵住了。修复办法：提高审查能力 μ（用人们信得过的自动化检查，让批准变快），或者把到达速率 λ 限制在审查能消化的范围内。增加智能体只会更糟。"
+      }
+    }
+  ],
+  "sources": [
+    {
+      "t": "Build a Coding Agent Harness From an Empty Loop, Tejas Kumar (2026-12-03)",
+      "u": "https://www.youtube.com/watch?v=hUCn9ZnXujQ",
+      "k": "talk"
+    },
+    {
+      "t": "Talk write-up with build-vs-buy section, AI Engineer",
+      "u": "https://ai.engineer/talks/hUCn9ZnXujQ-build-coding-agent-harness-from-empty-loop",
+      "k": "talk"
+    },
+    {
+      "t": "TejasQ/harness-workshop, branch 8 (MIT)",
+      "u": "https://github.com/TejasQ/harness-workshop/tree/8",
+      "k": "repo"
+    },
+    {
+      "t": "How to build a coding agent harness, Tejas Kumar (2026-11-04)",
+      "u": "https://tej.as/blog/how-to-build-a-coding-agent-harness",
+      "k": "blog"
+    },
+    {
+      "t": "Claude Managed Agents overview (checked 2026-12-12)",
+      "u": "https://platform.claude.com/docs/en/managed-agents/overview",
+      "k": "docs"
+    },
+    {
+      "t": "Effective harnesses for long-running agents, Anthropic (2025-11-26)",
+      "u": "https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents",
+      "k": "post"
+    },
+    {
+      "t": "Temporal: durable execution",
+      "u": "https://temporal.io/",
+      "k": "docs"
+    },
+    {
+      "t": "Restate: durable execution",
+      "u": "https://restate.dev/",
+      "k": "docs"
+    },
+    {
+      "t": "Software Is Changing (Again), Andrej Karpathy (2025-06)",
+      "u": "https://www.youtube.com/watch?v=LCEmiRjPEtQ",
+      "k": "video"
+    }
+  ],
+  "related": [
+    "h7-new-domain",
+    "h5-phases",
+    "h3-guardrails"
+  ]
+}

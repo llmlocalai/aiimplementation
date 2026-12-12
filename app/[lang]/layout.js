@@ -5,6 +5,7 @@ import Link from "next/link";
 import Shell from "../../components/Shell";
 import { LANGS } from "../../lib/content";
 import { getUi } from "../../lib/ui";
+import { lectureUi } from "../../lib/lectureUi";
 
 const sans = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
 const display = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-display", display: "swap" });
@@ -29,7 +30,8 @@ export default async function LangLayout({ children, params }) {
   const { lang } = await params;
   if (!LANGS.includes(lang)) notFound();
   const s = getUi(lang);
-  const shell = { site: s.site, siteSub: s.siteSub, navLoop: s.navLoop, navEvo: s.navEvo, navJournal: s.navJournal, navMore: s.navMore, more: s.more, menu: s.menu, theme: s.theme };
+  const u = lectureUi(lang);
+  const shell = { site: s.site, siteSub: s.siteSub, navHarness: u.harness, navFrontier: u.frontier, navLoop: s.navLoop, navImprove: s.navImprove, navEvo: s.navEvo, menu: s.menu, theme: s.theme };
   return (
     <html lang={lang === "zh" ? "zh-CN" : "en"} data-theme="dark" className={`${sans.variable} ${display.variable} ${mono.variable}`} suppressHydrationWarning>
       <head>
@@ -47,25 +49,17 @@ export default async function LangLayout({ children, params }) {
             <div>
               <h4>{s.footLearn}</h4>
               <ul>
+                <li><Link href={`/${lang}/harness`}>{u.harness}</Link></li>
+                <li><Link href={`/${lang}/frontier`}>{u.frontier}</Link></li>
                 <li><Link href={`/${lang}/loop`}>{s.navLoop}</Link></li>
-                <li><Link href={`/${lang}/how`}>{s.more[0][1]}</Link></li>
-                <li><Link href={`/${lang}/build`}>{s.more[3][1]}</Link></li>
+                <li><Link href={`/${lang}/improve`}>{s.improveTitle}</Link></li>
               </ul>
             </div>
             <div>
               <h4>{s.footRecord}</h4>
               <ul>
                 <li><Link href={`/${lang}/evolution`}>{s.navEvo}</Link></li>
-                <li><Link href={`/${lang}/journal`}>{s.navJournal}</Link></li>
-                <li><Link href={`/${lang}/process`}>{s.more[1][1]}</Link></li>
-              </ul>
-            </div>
-            <div>
-              <h4>{s.footSite}</h4>
-              <ul>
-                <li><Link href={`/${lang}/exams`}>{s.more[2][1]}</Link></li>
-                <li><Link href={`/${lang}/playbook`}>{s.more[4][1]}</Link></li>
-                <li><Link href={`/${lang}/community`}>{s.more[5][1]}</Link></li>
+                <li><Link href={`/${lang}/improve/audit`}>{s.auditTitle}</Link></li>
               </ul>
             </div>
           </div>

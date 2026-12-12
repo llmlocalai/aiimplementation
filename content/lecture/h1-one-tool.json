@@ -1,0 +1,414 @@
+{
+  "id": "h1-one-tool",
+  "track": "harness",
+  "order": 2,
+  "title": {
+    "en": "One tool and a loop make an agent",
+    "zh": "一个工具加一个循环，就是智能体"
+  },
+  "hook": {
+    "en": "An agent is a model call inside a loop that keeps going while the model asks for tools. The model never touches your disk: it writes a request, your code decides whether and how to run it, and the result goes back as the next message.",
+    "zh": "智能体就是放在循环里的一次模型调用：只要模型还在请求工具，循环就继续。模型从不接触你的磁盘：它写出一个请求，由你的代码决定是否执行、怎样执行，结果作为下一条消息送回去。"
+  },
+  "minutes": 20,
+  "lastChecked": "2026-12-12",
+  "credit": {
+    "en": "Step 1 of Tejas Kumar's workshop \"Build a Coding Agent Harness From an Empty Loop\" (AI Engineer Code Summit 2026). Code from TejasQ/harness-workshop, MIT. Explanation, math and exercises written for this site.",
+    "zh": "本课对应 Tejas Kumar 的工作坊《Build a Coding Agent Harness From an Empty Loop》（AI Engineer Code Summit 2026）第 1 步。代码来自 TejasQ/harness-workshop（MIT 许可）。讲解、推导和练习为本站原创。"
+  },
+  "stage": 1,
+  "breaks": "noloop",
+  "narration": [
+    {
+      "focus": "model",
+      "en": "Ask the step-0 chatbot what package.json depends on. It politely asks you to paste the file. It is standing inside your repo and cannot see it.",
+      "zh": "问第 0 步的聊天机器人 package.json 依赖了什么。它会礼貌地请你把文件粘贴过来。它就站在你的仓库里，却看不见。"
+    },
+    {
+      "focus": "tools",
+      "en": "So we describe one tool: a name, a sentence of description, and a JSON schema for its input. That description is all the model knows about it.",
+      "zh": "所以我们描述一个工具：一个名字、一句描述、一个输入的 JSON schema。这段描述就是模型对它所知的全部。"
+    },
+    {
+      "focus": "model",
+      "en": "Now the model can answer in a new way: not with prose, but with a tool_use block. read_file, path package.json. And it stops, with stop_reason tool_use.",
+      "zh": "现在模型能以一种新方式回答：不是散文，而是一个 tool_use 块：read_file，路径 package.json。然后它停下，stop_reason 是 tool_use。"
+    },
+    {
+      "focus": "tools",
+      "en": "Notice who reads the file. Not the model. Our code sees the request, calls readFile, and holds the text. The model asked; we decided.",
+      "zh": "注意是谁读了文件。不是模型。我们的代码看到请求，调用 readFile，拿着文字。模型提出请求，我们做决定。"
+    },
+    {
+      "focus": "messages",
+      "en": "The file goes back as a tool_result, tagged with the same id, inside one user message. Every tool_use gets exactly one answer.",
+      "zh": "文件内容作为 tool_result 送回去，带着相同的 id，放在一条 user 消息里。每个 tool_use 都恰好得到一个回答。"
+    },
+    {
+      "focus": "loop",
+      "en": "And here is the whole trick: we call the model again, immediately, without you typing anything. A second loop inside the first.",
+      "zh": "整个诀窍就在这里：我们立刻再次调用模型，你什么都不用输入。第一个循环里面的第二个循环。"
+    },
+    {
+      "focus": "model",
+      "en": "This time it has the file in its window and answers with text. stop_reason end_turn. The inner loop ends; control comes back to you.",
+      "zh": "这一次文件已在它的窗口里，它用文字回答。stop_reason 是 end_turn。内层循环结束，控制权回到你手上。"
+    },
+    {
+      "focus": "tools",
+      "en": "Ask for a file that doesn't exist. readFile throws, and instead of crashing we send the error back as a result. The model reads it and tries another path.",
+      "zh": "请求一个不存在的文件。readFile 抛错，我们不崩溃，而是把错误作为结果送回去。模型读到它，换一个路径再试。"
+    },
+    {
+      "focus": "loop",
+      "en": "One prompt, several model calls, nothing bounding how many. That is an agent, and it is also the reason lesson 3 exists.",
+      "zh": "一个提示，多次模型调用，没有任何东西限制次数。这就是智能体，也正是第 3 课存在的原因。"
+    }
+  ],
+  "see": {
+    "en": "Inside the workshop repo, you ask the step-0 harness \"What does package.json depend on?\" It answers with something like \"I can't see your files; please paste package.json.\" Correct, and useless.\n\nSwitch to step 1 and ask the same thing. The terminal now shows a yellow line, `↳ read_file {\"path\":\"package.json\"}`, then a short pause, then a real answer: the Anthropic SDK, inquirer, ora, and the dev dependencies, with versions. You typed one line; the harness made two model calls.\n\nAsk \"Explain how this harness works.\" You will see several `↳ read_file` lines in a row (harness.ts, agent.ts, maybe terminal.ts) before any prose. In the talk, the agent explained its own harness and even flagged a gap: it had not read tools.ts, so it said it could only guess which other tools existed. Ask for `nope.txt` and you see the tool call, then the model saying the file doesn't exist and offering to look elsewhere. Nothing crashed.",
+    "zh": "在工作坊仓库里，你问第 0 步的 harness：“What does package.json depend on?” 它的回答大致是：“我看不到你的文件，请把 package.json 粘贴过来。” 正确，但没用。\n\n切到第 1 步，问同样的问题。终端现在会显示一行黄色的 `↳ read_file {\"path\":\"package.json\"}`，短暂停顿，然后给出真正的答案：Anthropic SDK、inquirer、ora，以及开发依赖，带版本号。你只输入了一行，harness 却调用了两次模型。\n\n问 “Explain how this harness works.”，你会在任何文字之前连续看到几行 `↳ read_file`（harness.ts、agent.ts，也许还有 terminal.ts）。在讲座里，智能体解释了自己的 harness，甚至指出了一个缺口：它没读 tools.ts，所以说只能猜测还有哪些别的工具。请求 `nope.txt`，你会看到工具调用，然后模型说文件不存在，并提出去别处找找。什么都没崩。"
+  },
+  "inside": {
+    "en": "**A tool is two separate things.** The *definition* is data the model reads: `{ name, description, input_schema }`, sent in the `tools` parameter on every call (it counts as input tokens). The *implementation* is code only your harness runs: `runTool(name, input)`, which here calls Node's `readFile`. The model sees the first and never the second. That split is the security boundary of every agent you will build: the model can only ask for things you described, and the only thing that can touch the world is your code.\n\n**The protocol, one prompt traced.** Ask \"What does package.json depend on?\"\n\n| step | who | message appended | stop_reason |\n|---|---|---|---|\n| 1 | you | `user: \"What does package.json depend on?\"` | |\n| 2 | model, call 1 | `assistant: [text?, tool_use{id: toolu_A, name: read_file, input: {path: \"package.json\"}}]` | `tool_use` |\n| 3 | harness | `user: [tool_result{tool_use_id: toolu_A, content: \"<file text>\"}]` | |\n| 4 | model, call 2 | `assistant: [text: \"It depends on...\"]` | `end_turn` |\n\nThree invariants the API enforces: (1) each `tool_use` id in an assistant message must be answered by a `tool_result` with the same id in the *very next* user message; (2) when the model asks for several tools in one reply (it can), all their results go in that one user message; (3) the assistant message with the `tool_use` must be in history, untouched, before the result (lesson 0's append-only rule, now load-bearing).\n\n**Why the loop condition is `stop_reason !== \"tool_use\"`.** The model signals intent through `stop_reason`. `tool_use` means \"I paused to ask for something; continue me.\" `end_turn` means \"I'm done; give control back.\" `max_tokens` means it ran out of room, possibly in the middle of writing a tool call, so the loop returns rather than trying to run a half-written request. The loop is literally: call, append, if not tool_use return, else run tools, append results, repeat.\n\n**Errors are results.** `runTools` wraps each call in try/catch and sends a failure back as `{ type: \"tool_result\", is_error: true, content: String(error) }`. Compare the alternative. If the harness throws instead, the process stops and history now ends with an assistant `tool_use` that has no answer. Even if you catch it at the top and let the person type again, the next request has a user text message where a `tool_result` must be, and the API rejects it. One bad path would end the session. With errors as results, the model sees `ENOENT: no such file or directory`, which is information it can act on: try `src/`, ask you, or say it can't. Recovery needs visibility.\n\n**Counting calls and tokens.** For a prompt that takes `k` tool rounds, the harness makes `k + 1` model calls. Each call resends everything so far. Let `P` be the starting request (tool definitions + earlier conversation + your question) and `r` the tokens one round adds (the tool_use block plus its result). Then:\n\n`input(call j) = P + j·r,  j = 0..k`\n\n`total input = (k+1)·P + r·k(k+1)/2`\n\nWorked through (our calculation): `P = 2,000`, `r = 1,500` (one mid-sized source file), `k = 4` reads. Total input `= 5·2,000 + 1,500·10 = 25,000` tokens for one question, `$0.0025` on Haiku 5.5 input pricing. Notice the file read in round 1 is paid for four more times. Large tool results are the dominant cost of agents, which is why lesson 4 caps them at 12,000 characters.\n\n**What nothing here limits.** The model decides when to stop. If it keeps asking for tools, the loop keeps calling. There is no step cap, no token budget, no question to you before an action. With only `read_file` that is mostly harmless. Lesson 2 adds `write_file` and `bash`, and the talk shows exactly what an unbounded loop with a shell can do.\n\n**The structure change.** Step 1 also splits the code: `harness.ts` is the outer, human loop; `agent.ts` is the inner, tool loop (`runAgent(messages)` mutates the shared array); `tools.ts` holds definitions and implementations; `terminal.ts` holds colors and the spinner. One loop per file makes each later diff small.",
+    "zh": "**一个工具是两样分开的东西。** *定义*是模型读取的数据：`{ name, description, input_schema }`，每次调用都在 `tools` 参数里发送（计入输入 token）。*实现*是只有你的 harness 才运行的代码：`runTool(name, input)`，这里它调用 Node 的 `readFile`。模型看得到前者，永远看不到后者。这道分界线，就是你将来构建的每个智能体的安全边界：模型只能请求你描述过的东西，而唯一能触碰世界的是你的代码。\n\n**协议：追踪一个提示。** 问 “What does package.json depend on?”\n\n| 步骤 | 谁 | 追加的消息 | stop_reason |\n|---|---|---|---|\n| 1 | 你 | `user: \"What does package.json depend on?\"` | |\n| 2 | 模型，第 1 次调用 | `assistant: [text?, tool_use{id: toolu_A, name: read_file, input: {path: \"package.json\"}}]` | `tool_use` |\n| 3 | harness | `user: [tool_result{tool_use_id: toolu_A, content: \"<文件内容>\"}]` | |\n| 4 | 模型，第 2 次调用 | `assistant: [text: \"It depends on...\"]` | `end_turn` |\n\nAPI 强制的三条不变量：（1）assistant 消息里的每个 `tool_use` id，必须在*紧接着的下一条* user 消息里由同 id 的 `tool_result` 回答；（2）模型在一次回复里请求多个工具时（它可以这样做），所有结果放在那一条 user 消息里；（3）带 `tool_use` 的 assistant 消息必须原封不动地先在历史中，结果才能跟上（第 0 课的只追加规则，现在开始承重）。\n\n**为什么循环条件是 `stop_reason !== \"tool_use\"`。** 模型通过 `stop_reason` 表达意图。`tool_use` 的意思是 “我暂停下来要点东西，请让我继续”。`end_turn` 的意思是 “我说完了，把控制权还回去”。`max_tokens` 表示它没空间了，可能正写到一半的工具调用，所以循环直接返回，而不是去执行一个写了一半的请求。循环字面上就是：调用、追加、如果不是 tool_use 就返回，否则执行工具、追加结果、重复。\n\n**错误就是结果。** `runTools` 把每次调用包在 try/catch 里，失败时送回 `{ type: \"tool_result\", is_error: true, content: String(error) }`。对比另一种做法：如果 harness 直接抛错，进程停下，历史的最后是一条没人回答的 assistant `tool_use`。即便你在最外层捕获它、让人继续输入，下一次请求在本该是 `tool_result` 的位置放的是一条 user 文字消息，API 会拒绝。一个错误的路径就会终结整个会话。把错误当结果，模型就会看到 `ENOENT: no such file or directory`，这是它可以据此行动的信息：试试 `src/`、问你，或者说做不到。恢复需要可见性。\n\n**数调用次数和 token。** 一个需要 `k` 轮工具调用的提示，harness 会调用模型 `k + 1` 次。每次调用都重发至今的全部内容。设 `P` 为起始请求（工具定义 + 之前的对话 + 你的问题），`r` 为每轮新增的 token（tool_use 块加上它的结果）。则：\n\n`input(call j) = P + j·r,  j = 0..k`\n\n`total input = (k+1)·P + r·k(k+1)/2`\n\n算一遍（本站计算）：`P = 2,000`，`r = 1,500`（一个中等大小的源文件），`k = 4` 次读取。一个问题的总输入 `= 5·2,000 + 1,500·10 = 25,000` 个 token，按 Haiku 5.5 的输入价格是 `$0.0025`。注意第 1 轮读的文件又被付费了四次。大的工具结果是智能体成本的主要来源，这就是第 4 课把它们限制在 12,000 个字符的原因。\n\n**这里什么都没限制。** 由模型决定何时停止。如果它一直请求工具，循环就一直调用。没有步数上限，没有 token 预算，执行动作前也不问你。只有 `read_file` 时这基本无害。第 2 课会加入 `write_file` 和 `bash`，讲座里清楚展示了一个带 shell、没有边界的循环能做什么。\n\n**结构的变化。** 第 1 步还拆分了代码：`harness.ts` 是外层的人机循环；`agent.ts` 是内层的工具循环（`runAgent(messages)` 修改共享数组）；`tools.ts` 放定义和实现；`terminal.ts` 放颜色和加载动画。一个文件一个循环，让之后的每次 diff 都很小。"
+  },
+  "why": {
+    "en": "**Why let the model ask instead of act?** Because the two halves have different strengths. The model is good at deciding what information it needs next and terrible at being trusted with side effects; your code is the opposite. Having the model emit a structured request and the harness execute it lets you validate inputs, restrict paths, log every action, ask a person, or refuse, all in ordinary code you can test. Lesson 3's permission gate is a few lines because this boundary already exists.\n\n**Why a loop instead of one call?** Real tasks need information the model does not have at the start, and it only learns what to look for next after seeing the last result. Reading harness.ts reveals an import of agent.ts; that discovery is what makes the next read worthwhile. A fixed pipeline (always read these three files, then answer) cannot react. Anthropic draws the line between *workflows*, where code fixes the path, and *agents*, where the model chooses the next step from what the environment returned. This inner loop is the smallest thing that is an agent in that sense.\n\n**Why one user message with all results?** It is how the API defines a turn: the model emitted one assistant message, possibly with several requests, and the next user message answers it. Bundling keeps the history a clean alternation and lets the model see all results together, which matters when it asked for three files in parallel.\n\n**Why errors as results?** An agent's environment is messy; files are missing, commands fail, inputs are wrong. A harness that crashes on the first failure is brittle, and one that hides failures leaves the model hallucinating success. Returning the error, with `is_error: true`, gives the model ground truth from the environment, which is the property that makes agents work at all. Anthropic's guidance on writing tools goes further: make error messages specific and actionable, because the model will read them and act.\n\n**Why a sentence-long description?** The description is a prompt. It is the only documentation the model gets, and it decides when the model reaches for the tool and what it passes. \"By its path relative to the project root\" with the example `src/index.ts` prevents absolute paths and guessing.",
+    "zh": "**为什么让模型请求，而不是直接行动？** 因为两边各有所长。模型擅长判断下一步需要什么信息，却极不适合被托付副作用；你的代码正好相反。让模型发出结构化请求、由 harness 执行，你就可以用普通的、可测试的代码来校验输入、限制路径、记录每个动作、询问人，或者拒绝。第 3 课的权限闸门只需要几行代码，正是因为这道边界已经存在。\n\n**为什么用循环而不是一次调用？** 真实任务需要模型一开始没有的信息，而它只有看到上一个结果后，才知道下一步该找什么。读 harness.ts 发现了对 agent.ts 的导入，正是这个发现让下一次读取变得有意义。固定的流水线（总是读这三个文件，然后回答）无法应变。Anthropic 把两者分开：*工作流*由代码固定路径，*智能体*由模型根据环境的返回选择下一步。这个内层循环，就是这个意义上最小的智能体。\n\n**为什么所有结果放在一条 user 消息里？** 因为 API 就是这样定义一轮的：模型发出一条 assistant 消息，其中可能有多个请求，下一条 user 消息回答它。打包能让历史保持干净的交替，也让模型一起看到所有结果，当它并行请求三个文件时这很重要。\n\n**为什么把错误当结果？** 智能体的环境是混乱的：文件缺失、命令失败、输入有误。遇到第一个失败就崩溃的 harness 很脆弱；把失败藏起来的 harness 会让模型幻想自己成功了。把错误带着 `is_error: true` 送回去，就是给模型来自环境的真实情况，而这正是智能体能够工作的根本属性。Anthropic 关于编写工具的指南更进一步：让错误信息具体、可操作，因为模型会读它并据此行动。\n\n**为什么描述要写一整句？** 描述就是提示词。它是模型得到的唯一文档，决定了模型何时会用这个工具、传什么参数。“按相对于项目根目录的路径”，再配上示例 `src/index.ts`，就避免了绝对路径和瞎猜。"
+  },
+  "rule": {
+    "en": "Loop while `stop_reason === \"tool_use\"`; answer every tool_use with exactly one tool_result, all in one user message; send failures back as `is_error` results instead of throwing. The model asks, your code decides.",
+    "zh": "当 `stop_reason === \"tool_use\"` 时继续循环；每个 tool_use 都用恰好一个 tool_result 回答，全部放在一条 user 消息里；失败作为 `is_error` 结果送回，而不是抛错。模型提出请求，你的代码做决定。"
+  },
+  "trap": {
+    "en": "**Trap 1: one message per result.** Pushing a separate user message for each tool_result looks tidy and breaks as soon as the model asks for two tools at once: the second result is no longer in the message right after the request. Collect, then push once.\n\n**Trap 2: throwing out of a tool.** It feels like correct error handling. It leaves an unanswered tool_use in history, so the session is dead even if the process survives. Catch at the tool boundary and return the error.\n\n**Trap 3: trusting the input.** `input.path` is text the model wrote. It can be `../../.ssh/id_rsa`, an absolute path, or something a malicious file it just read told it to request. At this step `read_file` reads whatever it is given. Resolve the path and refuse anything outside the project root before you add a second tool.\n\n**Trap 4: vague descriptions.** \"Reads files\" invites absolute paths, directories, and globs. The model can only follow the contract you wrote. If it misuses a tool, fix the description first.\n\n**Trap 5: forgetting it can loop forever.** Nothing stops a model that keeps asking. Add a step counter now, even before lesson 3 makes it official.",
+    "zh": "**陷阱 1：每个结果一条消息。** 为每个 tool_result 各推一条 user 消息看起来很整齐，但只要模型一次请求两个工具就会出错：第二个结果不再位于请求之后紧邻的那条消息里。先收集，再一次推入。\n\n**陷阱 2：从工具里抛错。** 这感觉像是正确的错误处理。它会在历史里留下一个没人回答的 tool_use，所以即使进程活着，会话也已经死了。在工具边界捕获，并把错误返回。\n\n**陷阱 3：信任输入。** `input.path` 是模型写的文字。它可能是 `../../.ssh/id_rsa`、一个绝对路径，或者是它刚读到的某个恶意文件让它请求的东西。在这一步，`read_file` 给什么就读什么。加第二个工具之前，先解析路径，拒绝项目根目录之外的任何东西。\n\n**陷阱 4：含糊的描述。** “读文件” 会招来绝对路径、目录和通配符。模型只能遵守你写下的契约。如果它误用了工具，先修描述。\n\n**陷阱 5：忘了它可以无限循环。** 没有什么能拦住一个一直请求的模型。现在就加一个步数计数器，不必等第 3 课正式引入。"
+  },
+  "analogy": {
+    "en": "A detective who never leaves the office, and a runner. The detective reads the case, writes a slip (\"bring me the ledger from the second drawer\"), and waits. The runner, who works for you, checks the slip, fetches the ledger or reports \"no second drawer\", and hands it back. The detective reads, writes the next slip or announces the answer. The case is solved by slips going back and forth.",
+    "zh": "一位从不离开办公室的侦探，和一名跑腿。侦探读案卷，写一张纸条（“把第二个抽屉里的账本拿来”），然后等待。跑腿替你工作：他检查纸条，取来账本，或者回报 “没有第二个抽屉”，再交回去。侦探读完，写下一张纸条，或者宣布答案。案子就是靠纸条来回传递破的。"
+  },
+  "analogyBreaks": {
+    "en": "A real runner uses judgement and would refuse to fetch your private diary; this runner does exactly what the slip says unless you wrote the check. And the detective has no memory between slips: every time, it rereads the whole case file plus every slip and answer so far, which is why big results are expensive.",
+    "zh": "真正的跑腿有判断力，会拒绝去拿你的私人日记；这个跑腿严格照纸条办事，除非你写了检查。而且侦探在两张纸条之间没有记忆：每一次，它都要重读整份案卷，加上至今所有的纸条和回答，这就是大结果很贵的原因。"
+  },
+  "experts": {
+    "en": "**\"Agents are models using tools in a loop.\"** Anthropic's \"Building effective agents\" (Dec 2024) describes an agent as a model that plans and acts, using tools based on feedback from its environment, getting ground truth at each step, until the task is done or a stopping condition is hit. Note the last clause: the authors recommend stopping conditions such as a maximum number of iterations. The step-1 loop has the first three parts and not yet the fourth. Experts read any agent design by asking where its ground truth comes from and what stops it.\n\n**Tools are an interface for a non-deterministic user.** Anthropic's \"Writing effective tools for agents\" (2025) argues that a tool is a contract between deterministic code and a non-deterministic caller, so you design it like a UI for a new colleague: clear names, unambiguous parameters, descriptions that say when to use it, and error messages that tell the model what to do next. They also recommend returning only high-signal content, because every token of a result is paid for again on each later call (you derived why above). A senior engineer reviewing a tool asks: could a smart new hire use this correctly from the description alone?\n\n**The model proposes; the harness decides.** The workshop's author stresses that the model never touches your disk; it asks, and your code decides. He calls the inner loop the whole difference between a chatbot and an agent. The practical judgment behind it: put every capability behind a function you wrote, so policy (paths, permissions, budgets) can be added in one place.\n\n**Claude Code is the same loop.** Claude Code's docs describe its agentic loop as gather context, take action, verify results, repeated, with the model choosing tools at each step. Its read, edit, and bash tools are `read_file` grown up, and its permission prompts are the check this lesson's trap 3 asks you to write. When Claude Code reads five files before answering, you are watching this table with `k = 5`.",
+    "zh": "**“智能体就是在循环中使用工具的模型。”** Anthropic 的《Building effective agents》（2024 年 12 月）把智能体描述为一个会规划和行动的模型：根据环境的反馈使用工具，每一步都获得真实情况，直到任务完成或达到停止条件。注意最后一句：作者建议设置停止条件，例如最大迭代次数。第 1 步的循环有前三部分，还没有第四部分。专家审视任何智能体设计时都会问：它的真实情况从哪来？什么让它停下？\n\n**工具是给一个非确定性用户的接口。** Anthropic 的《Writing effective tools for agents》（2025）认为，工具是确定性代码与非确定性调用者之间的契约，所以要像给新同事设计 UI 一样设计它：清晰的名字、无歧义的参数、说明何时使用的描述，以及告诉模型下一步该做什么的错误信息。他们还建议只返回高信号的内容，因为结果里的每个 token 在之后每次调用中都要再付一次费（你在上面已经推导了原因）。资深工程师评审一个工具时会问：一个聪明的新员工只凭描述能正确使用它吗？\n\n**模型提议，harness 决定。** 工作坊作者强调，模型从不接触你的磁盘；它请求，你的代码决定。他把内层循环称为聊天机器人与智能体之间的全部区别。其背后的实际判断是：把每一项能力都放在你写的函数后面，这样策略（路径、权限、预算）就可以在一个地方加入。\n\n**Claude Code 就是同一个循环。** Claude Code 的文档把它的智能体循环描述为：收集上下文、采取行动、验证结果，反复进行，模型在每一步选择工具。它的读取、编辑和 bash 工具就是长大了的 `read_file`，它的权限提示就是本课陷阱 3 让你写的那个检查。当 Claude Code 在回答前读了五个文件，你看到的就是上面那张表在 `k = 5` 时的样子。"
+  },
+  "decisions": [
+    {
+      "choice": {
+        "en": "Send tool failures back as `tool_result` with `is_error: true`.",
+        "zh": "把工具失败作为带 `is_error: true` 的 `tool_result` 送回。"
+      },
+      "alternatives": {
+        "en": "Throw and crash, or retry silently inside the harness.",
+        "zh": "抛错崩溃，或在 harness 内部静默重试。"
+      },
+      "tradeoff": {
+        "en": "The model spends a call reading the error, but it can recover, and history stays valid; crashing leaves an unanswered tool_use that kills the session.",
+        "zh": "模型要花一次调用读错误，但它能恢复，历史也保持合法；崩溃会留下一个没人回答的 tool_use，让会话报废。"
+      },
+      "wrongWhen": {
+        "en": "For failures the model cannot fix and must not retry (auth revoked, quota gone): stop the loop and tell the person.",
+        "zh": "对于模型无法修复、也不该重试的失败（授权被撤销、配额用完）：停止循环，告诉人。"
+      }
+    },
+    {
+      "choice": {
+        "en": "Continue while `stop_reason === \"tool_use\"`; return on anything else.",
+        "zh": "当 `stop_reason === \"tool_use\"` 时继续，其他任何情况都返回。"
+      },
+      "alternatives": {
+        "en": "Continue while the reply contains any `tool_use` block, or until the model says a magic word.",
+        "zh": "只要回复里有任何 `tool_use` 块就继续，或者直到模型说出某个暗号。"
+      },
+      "tradeoff": {
+        "en": "Uses the model's declared intent and never runs a request cut off by `max_tokens`; but unknown stop reasons silently end the turn.",
+        "zh": "依据模型声明的意图，永远不会执行被 `max_tokens` 截断的请求；但未知的停止原因会悄悄结束这一轮。"
+      },
+      "wrongWhen": {
+        "en": "With server-side tools that can return `pause_turn`, or when you need to report `max_tokens` and `refusal` to the person (lesson 3 adds that).",
+        "zh": "使用可能返回 `pause_turn` 的服务端工具时，或者需要把 `max_tokens` 和 `refusal` 报告给人时（第 3 课会加上）。"
+      }
+    },
+    {
+      "choice": {
+        "en": "Run requested tools one after another.",
+        "zh": "依次执行被请求的工具。"
+      },
+      "alternatives": {
+        "en": "Run them concurrently with `Promise.all`.",
+        "zh": "用 `Promise.all` 并发执行。"
+      },
+      "tradeoff": {
+        "en": "Sequential is simple and gives a deterministic order for side effects; concurrent is faster when the model asks for several independent reads.",
+        "zh": "顺序执行简单，副作用顺序确定；当模型请求多个相互独立的读取时，并发更快。"
+      },
+      "wrongWhen": {
+        "en": "Many slow, read-only calls (network fetches, big searches): parallelize those, keep writes sequential.",
+        "zh": "大量缓慢的只读调用（网络请求、大范围搜索）时：并行化这些，写操作保持顺序。"
+      }
+    }
+  ],
+  "code": {
+    "file": "agent.ts",
+    "lang": "ts",
+    "src": "https://github.com/TejasQ/harness-workshop/blob/1/agent.ts",
+    "lines": [
+      {
+        "c": "import Anthropic from \"@anthropic-ai/sdk\";"
+      },
+      {
+        "c": "import { log } from \"./terminal.ts\";"
+      },
+      {
+        "c": "import { tools, runTool } from \"./tools.ts\";",
+        "n": {
+          "en": "Two exports: definitions the model reads, and the function only the harness runs.",
+          "zh": "两个导出：模型读取的定义，以及只有 harness 才运行的函数。"
+        }
+      },
+      {
+        "c": ""
+      },
+      {
+        "c": "const client = new Anthropic();"
+      },
+      {
+        "c": "const MODEL = process.env.MODEL ?? \"claude-haiku-5-5\";"
+      },
+      {
+        "c": ""
+      },
+      {
+        "c": "export async function runAgent(messages: Anthropic.MessageParam[]) {",
+        "n": {
+          "en": "Takes the shared array from harness.ts and appends to it. One human prompt, many calls.",
+          "zh": "接收来自 harness.ts 的共享数组并向其追加。一个人的提示，多次调用。"
+        }
+      },
+      {
+        "c": "  while (true) {",
+        "n": {
+          "en": "The inner loop. This line is the difference between a chatbot and an agent.",
+          "zh": "内层循环。就是这一行，区分了聊天机器人和智能体。"
+        }
+      },
+      {
+        "c": "    const response = await client.messages.create({ model: MODEL, max_tokens: 16000, tools, messages });",
+        "n": {
+          "en": "Tool definitions ride along on every call and count as input tokens.",
+          "zh": "工具定义随每次调用一起发送，计入输入 token。"
+        }
+      },
+      {
+        "c": "    messages.push({ role: \"assistant\", content: response.content });",
+        "n": {
+          "en": "Must happen before results: the tool_use ids have to be in history first.",
+          "zh": "必须在结果之前发生：tool_use 的 id 必须先进入历史。"
+        }
+      },
+      {
+        "c": "    for (const block of response.content) if (block.type === \"text\") log(`\\nai> ${block.text}`);"
+      },
+      {
+        "c": "    if (response.stop_reason !== \"tool_use\") return;",
+        "n": {
+          "en": "end_turn, max_tokens, refusal: all hand control back. Only tool_use keeps going.",
+          "zh": "end_turn、max_tokens、refusal：都把控制权交回。只有 tool_use 会继续。"
+        }
+      },
+      {
+        "c": "    messages.push({ role: \"user\", content: await runTools(response.content) });",
+        "n": {
+          "en": "All results in ONE user message, then straight back to the model with no human input.",
+          "zh": "所有结果放在一条 user 消息里，然后不经人工输入，直接回到模型。"
+        }
+      },
+      {
+        "c": "  }"
+      },
+      {
+        "c": "}"
+      },
+      {
+        "c": ""
+      },
+      {
+        "c": "async function runTools(content: Anthropic.ContentBlock[]) {"
+      },
+      {
+        "c": "  const results: Anthropic.ToolResultBlockParam[] = [];"
+      },
+      {
+        "c": "  for (const block of content) {"
+      },
+      {
+        "c": "    if (block.type !== \"tool_use\") continue;",
+        "n": {
+          "en": "A reply can mix text and several tool_use blocks; answer every tool_use, skip the rest.",
+          "zh": "一条回复可能混有文字和多个 tool_use 块；回答每个 tool_use，跳过其余的。"
+        }
+      },
+      {
+        "c": "    log(`  ↳ ${block.name} ${JSON.stringify(block.input)}`);",
+        "n": {
+          "en": "Print every action. Observability starts as one log line per tool call.",
+          "zh": "打印每个动作。可观测性就从每次工具调用一行日志开始。"
+        }
+      },
+      {
+        "c": "    try {"
+      },
+      {
+        "c": "      const output = await runTool(block.name, block.input as { path: string });",
+        "n": {
+          "en": "The cast trusts model-written input. Validate it before tools can write or run commands.",
+          "zh": "这个类型断言信任了模型写的输入。在工具能写文件或执行命令之前，先校验它。"
+        }
+      },
+      {
+        "c": "      results.push({ type: \"tool_result\", tool_use_id: block.id, content: output });",
+        "n": {
+          "en": "Same id as the request: that is how the model matches answers to questions.",
+          "zh": "与请求相同的 id：模型就是靠它把回答和问题对上的。"
+        }
+      },
+      {
+        "c": "    } catch (error) {"
+      },
+      {
+        "c": "      results.push({ type: \"tool_result\", tool_use_id: block.id, content: String(error), is_error: true });",
+        "n": {
+          "en": "Failure becomes information. The model reads ENOENT and tries another path; nothing crashes.",
+          "zh": "失败变成信息。模型读到 ENOENT 就换个路径；什么都不会崩。"
+        }
+      },
+      {
+        "c": "    }"
+      },
+      {
+        "c": "  }"
+      },
+      {
+        "c": "  return results;"
+      },
+      {
+        "c": "}"
+      }
+    ]
+  },
+  "apply": {
+    "en": "**Run the workshop step.**\n\n```\ngit clone https://github.com/TejasQ/harness-workshop && cd harness-workshop && pnpm install && cp .env.example .env\ngit show origin/1:CHANGELOG.md        # read the Prompt section\ngit checkout 1\npnpm start                     # try: What does package.json depend on?\ngit diff origin/0 origin/1 -- '*.ts'         # the exact change from chatbot to agent\n```\n\nTo build it yourself: stay on branch 0, paste the step-1 \"Prompt\" into Claude Code, run it, then diff your files against `git show origin/1:agent.ts`.\n\n**Acceptance checks (checks decide, claims don't).**\n1. \"What does package.json depend on?\" shows one `↳ read_file` line and an answer whose versions match the file.\n2. \"Read nope.txt\" shows the call, an error result, and a sensible reply. The process is still running and the next question works.\n3. Add a counter in `runAgent` and log it on return. \"Explain how this harness works\" should report 3 to 5 calls; write down the number.\n4. Log `response.usage.input_tokens` per call and confirm it climbs by about the size of each file read.\n\n**Harden it before lesson 2 (15 minutes).**\n- In `runTool`, `const full = path.resolve(input.path)` and throw unless `full.startsWith(process.cwd() + path.sep)`. Check: \"read ../../.bashrc\" comes back as an is_error result and nothing is read.\n- Add `const MAX_CALLS = 10` to the inner loop and return with a message when it is reached.\n\n**Your domain variant: a Palantir-study or DoD audit reader.** Point `read_file` at one folder only, `evidence/`, holding your exported CSVs (obligations by line item, say). Describe the tool precisely: \"Read one CSV from the evidence folder by file name, like obligations_fy26.csv. Returns the raw text.\" Ask \"Which line items are above 90% execution?\" Acceptance check: write a 10-line script that computes the same list from the CSV and compare. If the agent's list differs, the bug is in your description, your data, or the model's arithmetic, and you just learned which one you can trust. Lesson 2 adds a tool that runs that script for it.",
+    "zh": "**运行工作坊这一步。**\n\n```\ngit clone https://github.com/TejasQ/harness-workshop && cd harness-workshop && pnpm install && cp .env.example .env\ngit show origin/1:CHANGELOG.md        # 阅读 Prompt 部分\ngit checkout 1\npnpm start                     # 试试：What does package.json depend on?\ngit diff origin/0 origin/1 -- '*.ts'         # 从聊天机器人到智能体的确切改动\n```\n\n如果想自己构建：留在分支 0，把第 1 步的 “Prompt” 粘贴进 Claude Code，运行，然后把你的文件与 `git show origin/1:agent.ts` 对比。\n\n**验收检查（检查说了算，声称不算）。**\n1. “What does package.json depend on?” 显示一行 `↳ read_file`，回答里的版本号与文件一致。\n2. “Read nope.txt” 显示调用、一个错误结果和合理的回复。进程仍在运行，下一个问题照常工作。\n3. 在 `runAgent` 里加一个计数器，返回时打印。“Explain how this harness works” 应报告 3 到 5 次调用；把数字记下来。\n4. 每次调用记录 `response.usage.input_tokens`，确认它大约按每个读取文件的大小攀升。\n\n**在第 2 课之前加固（15 分钟）。**\n- 在 `runTool` 里写 `const full = path.resolve(input.path)`，除非 `full.startsWith(process.cwd() + path.sep)`，否则抛错。检查：“read ../../.bashrc” 以 is_error 结果返回，什么都没被读取。\n- 在内层循环里加 `const MAX_CALLS = 10`，达到时带一条消息返回。\n\n**你的领域变体：Palantir 学习或国防部审计阅读器。** 让 `read_file` 只指向一个文件夹 `evidence/`，里面放你导出的 CSV（比如按明细项的债务数据）。精确地描述工具：“按文件名从 evidence 文件夹读取一个 CSV，例如 obligations_fy26.csv。返回原始文本。” 问 “哪些明细项执行率超过 90%？” 验收检查：写一个 10 行的脚本，从 CSV 算出同样的列表并对比。如果智能体的列表不同，问题出在你的描述、你的数据，或者模型的算术上，而你刚刚弄清了哪一个是可以信任的。第 2 课会加一个工具，让它替你运行那个脚本。"
+  },
+  "claudeCode": {
+    "href": "/loop/tool-calls",
+    "label": {
+      "en": "How Claude Code runs the same loop: tool calls",
+      "zh": "Claude Code 如何运行同一个循环：工具调用"
+    }
+  },
+  "check": [
+    {
+      "q": {
+        "en": "The model returns one assistant message with two tool_use blocks. Your harness pushes two user messages, one result each. What happens on the next call, and why?",
+        "zh": "模型返回一条 assistant 消息，里面有两个 tool_use 块。你的 harness 推入两条 user 消息，各含一个结果。下一次调用会发生什么？为什么？"
+      },
+      "a": {
+        "en": "The API rejects it: every tool_use id must be answered in the very next user message, and the second result is in a later one (and two user messages in a row break the alternation). Collect both results and push one user message.",
+        "zh": "API 会拒绝：每个 tool_use id 必须在紧接着的下一条 user 消息里得到回答，而第二个结果在更后面的消息里（而且两条连续的 user 消息也破坏了交替）。把两个结果收集起来，推入一条 user 消息。"
+      }
+    },
+    {
+      "q": {
+        "en": "readFile throws ENOENT and your harness lets the exception escape; you catch it at the top level and show the person a prompt again. Why is the conversation still broken?",
+        "zh": "readFile 抛出 ENOENT，你的 harness 让异常逃了出去；你在最外层捕获，并让人重新输入。为什么对话仍然是坏的？"
+      },
+      "a": {
+        "en": "History ends with an assistant tool_use that has no tool_result. The next request puts a text message where the result must be, so every later call fails. Returning the error as an is_error result keeps history valid and lets the model recover.",
+        "zh": "历史的最后是一条没有 tool_result 的 assistant tool_use。下一次请求在本该是结果的位置放了一条文字消息，所以之后的每次调用都会失败。把错误作为 is_error 结果返回，能保持历史合法，并让模型恢复。"
+      }
+    },
+    {
+      "q": {
+        "en": "A question takes 6 tool rounds. The starting request is 3,000 tokens and each round adds 2,000. How many model calls, and how many input tokens in total?",
+        "zh": "一个问题需要 6 轮工具调用。起始请求 3,000 个 token，每轮新增 2,000。调用模型多少次？总输入 token 多少？"
+      },
+      "a": {
+        "en": "7 calls. `7·3,000 + 2,000·(6·7/2) = 21,000 + 42,000 = 63,000` input tokens (our calculation). The repeated resending of earlier results is two thirds of the bill.",
+        "zh": "7 次调用。`7·3,000 + 2,000·(6·7/2) = 21,000 + 42,000 = 63,000` 个输入 token（本站计算）。重复重发早期结果占了账单的三分之二。"
+      }
+    },
+    {
+      "q": {
+        "en": "Your agent keeps calling read_file with absolute paths like /home/you/project/src/a.ts. Before touching the loop, what do you change, and what check stops the worst case?",
+        "zh": "你的智能体一直用 /home/you/project/src/a.ts 这样的绝对路径调用 read_file。在动循环之前，你应该改什么？什么检查能挡住最坏的情况？"
+      },
+      "a": {
+        "en": "The description and schema: say 'relative to the project root' and give an example such as src/index.ts, because the description is the model's only documentation. Then resolve the path in runTool and refuse anything outside the root, so a bad or injected path reads nothing.",
+        "zh": "改描述和 schema：写明 “相对于项目根目录”，并给出 src/index.ts 这样的示例，因为描述是模型唯一的文档。然后在 runTool 里解析路径，拒绝根目录之外的任何东西，这样一个错误或被注入的路径什么都读不到。"
+      }
+    },
+    {
+      "q": {
+        "en": "Why does the loop return on max_tokens instead of trying to run whatever tool_use blocks are in the reply?",
+        "zh": "为什么循环在 max_tokens 时返回，而不是尝试执行回复里已有的 tool_use 块？"
+      },
+      "a": {
+        "en": "max_tokens means the model was cut off, possibly while writing a tool call, so the request may be incomplete or not what it meant. Running a half-written command is how agents do damage. Return control, and (lesson 3) tell the person why it stopped.",
+        "zh": "max_tokens 表示模型被截断了，可能正写到一半的工具调用，所以请求可能不完整，或者不是它的本意。执行一条写了一半的命令，正是智能体造成破坏的方式。交回控制权，并且（第 3 课）告诉人它为什么停了。"
+      }
+    }
+  ],
+  "sources": [
+    {
+      "t": "Tejas Kumar, Build a Coding Agent Harness From an Empty Loop (2026-12-03)",
+      "u": "https://www.youtube.com/watch?v=hUCn9ZnXujQ",
+      "k": "talk"
+    },
+    {
+      "t": "TejasQ/harness-workshop, branch 1 (MIT, 2026)",
+      "u": "https://github.com/TejasQ/harness-workshop/tree/1",
+      "k": "repo"
+    },
+    {
+      "t": "Tejas Kumar, How to Build a Coding Agent Harness From an Empty Loop (2026-11-04)",
+      "u": "https://tej.as/blog/how-to-build-a-coding-agent-harness",
+      "k": "blog"
+    },
+    {
+      "t": "AI Engineer, talk write-up and slide notes (2026)",
+      "u": "https://ai.engineer/talks/hUCn9ZnXujQ-build-coding-agent-harness-from-empty-loop",
+      "k": "post"
+    },
+    {
+      "t": "Anthropic, Building effective agents (2024-12)",
+      "u": "https://www.anthropic.com/engineering/building-effective-agents",
+      "k": "post"
+    },
+    {
+      "t": "Anthropic, Writing effective tools for agents (2025)",
+      "u": "https://www.anthropic.com/research/writing-tools-for-agents",
+      "k": "post"
+    },
+    {
+      "t": "Claude Code docs, How Claude Code works",
+      "u": "https://code.claude.com/docs/en/how-claude-code-works",
+      "k": "docs"
+    },
+    {
+      "t": "Claude API pricing (checked 2026-12-12)",
+      "u": "https://platform.claude.com/docs/en/about-claude/pricing",
+      "k": "docs"
+    }
+  ],
+  "related": [
+    "h0-empty-loop",
+    "h2-tool-registry",
+    "h3-guardrails"
+  ]
+}

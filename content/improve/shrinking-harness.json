@@ -1,0 +1,328 @@
+{
+  "id": "shrinking-harness",
+  "order": 5,
+  "title": {
+    "en": "The harness that shrinks",
+    "zh": "越改越小的 harness"
+  },
+  "hook": {
+    "en": "Every rule, reviewer and checkpoint around a model was added to cover a weakness. When the model outgrows the weakness, the best improvement is deleting the support.",
+    "zh": "模型周围的每条规则、每个审查者、每个检查点，都是为了弥补某个弱点而加上的。当模型不再有这个弱点时，最好的改进就是把支撑拆掉。"
+  },
+  "readMinutes": 13,
+  "lastChecked": "2026-12-12",
+  "numbers": [
+    {
+      "value": "80%+",
+      "label": {
+        "en": "of Claude Code's system prompt removed for Claude 5 models, with no measurable loss on coding evals",
+        "zh": "Claude Code 为 Claude 5 代模型删掉了 80% 以上的系统提示词，编码评测没有可测量的下降"
+      },
+      "src": "https://claude.dev/blog/the-new-rules-of-context-engineering-for-claude-5-generation-models/"
+    },
+    {
+      "value": "+89%",
+      "label": {
+        "en": "cost per ticket when a reviewer checks every tool call, with no accuracy gain (1.81¢ → 3.42¢)",
+        "zh": "每次工具调用都加审查者后，单张工单成本上升 89%，准确率没有提高（1.81 美分 → 3.42 美分）"
+      },
+      "src": "https://claude.dev/blog/unhobbling-agent-harnesses/"
+    },
+    {
+      "value": "41% vs 100%",
+      "label": {
+        "en": "of late-shift tickets resolved under a visible 6,000-token budget, against a 40,000-token one",
+        "zh": "在可见的 6,000 token 预算下，班次末段工单只解决了 41%；预算 40,000 token 时为 100%"
+      },
+      "src": "https://claude.dev/blog/unhobbling-agent-harnesses/"
+    },
+    {
+      "value": "−23%",
+      "label": {
+        "en": "cost after the audits removed eight planted anti-patterns, while accuracy rose from 99.1% to 99.9% (2.23¢ → 1.72¢)",
+        "zh": "审计工具删掉 8 个预埋的反模式后成本下降约 23%，同时准确率从 99.1% 升到 99.9%（2.23 美分 → 1.72 美分）"
+      },
+      "src": "https://claude.dev/blog/unhobbling-agent-harnesses/"
+    }
+  ],
+  "plain": {
+    "en": "A harness is everything around the model: the system prompt, the rules in CLAUDE.md, the tool descriptions, the hooks, the reviewers, the loop limits, the checkpoints. Each piece was added because a model, at some point, failed without it. One model lost the thread on long builds, so someone split the work into sprints. Another approved its own broken work, so someone added a reviewer after every sprint. Another skipped steps, so someone wrote \"ALWAYS\" in capital letters.\n\nThe model then gets better, and the piece stays. Nobody removes a rule that \"isn't hurting anything\". But it is hurting: every rule is read on every turn, costs tokens, competes for attention, and tells a stronger model to behave like the weaker one it replaced.\n\nSo the improvement loop has a second direction. Most of the time it adds: a new rule after a failure, a new check after a bug. With every model release it should also subtract: take each support out, rerun the evals, and keep it only if the results get worse without it. Anthropic did exactly this to Claude Code itself, and removed over 80% of the system prompt for Claude 5 models with no measurable loss. That is the recursive part: the system that improves your work also improves itself by removing what it no longer needs.",
+    "zh": "harness 指模型周围的一切：系统提示词、CLAUDE.md 里的规则、工具描述、钩子、审查者、循环上限、检查点。每一样都是因为某个模型在某个时候没有它就会出错才加上的。某个模型在长任务里会跑偏，于是有人把工作拆成冲刺（sprint）；另一个模型会批准自己有问题的成果，于是有人在每个冲刺后加了审查者；还有的模型会跳步骤，于是有人用大写字母写上 \"ALWAYS\"。\n\n后来模型变强了，这些东西却留了下来。没有人会删掉一条“又没碍事”的规则。但它确实碍事：每条规则每一轮都要被读一遍，花 token、抢注意力，还在告诉一个更强的模型去模仿它所取代的那个弱模型。\n\n所以改进循环还有另一个方向。大多数时候它在做加法：出了错就加一条规则，出了 bug 就加一道检查。而每次模型更新时，它还应该做减法：把每个支撑拿掉，重跑评测，只有拿掉后结果变差才把它留下。Anthropic 对 Claude Code 自己就是这么做的：为 Claude 5 代模型删掉了 80% 以上的系统提示词，没有可测量的损失。这就是“递归”的部分：那个改进你的工作的系统，也在通过拆掉自己不再需要的东西来改进自己。"
+  },
+  "inside": {
+    "en": "**1. Every scaffold encodes an assumption about a weakness.** Write the assumption down and you can test whether it still holds. These are the ones Anthropic has published, with what retired them:\n\n| Scaffold | Weakness it covered | What changed | Source |\n|---|---|---|---|\n| Context resets between phases | Sonnet 4.5 wrapped up early as the window filled (\"context anxiety\") | Opus 4.5 plus automatic compaction: resets no longer needed | harness design post, 2026-03-24 |\n| Sprint decomposition with a contract per sprint | Long builds lost coherence | Opus 4.6: sprints removed | same |\n| Evaluator after every sprint | The generator approved its own unfinished work | Moved to one final pass, worth it only for tasks at the edge of the model's ability | same |\n| Long rule lists; a TodoWrite description of about 9,100 characters | Older models needed explicit, enumerated rules | Claude 5: over 80% of the system prompt removed, judgment over rules | Claude 5 post, 2026-07-24 |\n| \"Be extra careful\" boosters | Inattentive models | +11% cost, no accuracy gain | unhobbling post, 2026-12-08 |\n| A reviewer on every tool call | Unreliable individual steps | +89% cost, no accuracy gain | same |\n| Mandatory delegation to subagents | Single windows that overflowed | +55% cost when required rather than chosen | same |\n| A small visible token budget | Runaway spending | 41% of late-shift tickets solved at 6k, 100% at 40k | same |\n\n**2. What moved instead of being deleted.** Not everything disappeared. In the Claude 5 rewrite, instructions for verification and code review moved out of the always-loaded prompt into skills that load only when needed (progressive disclosure). Long examples became interface design: a well-named tool with a clear schema teaches more than three paragraphs of examples. Auto memory replaced the old `#` hotkey for saving notes. The rule is to stop paying on every turn for knowledge that matters on one turn in fifty.\n\n**3. The audits that do it for you.** Claude Code now ships two self-audits:\n\n1. `prompt-audit`: added to the `claude-api` skill in v2.1.221 (2026-08-03) and available as `/doctor prompt-audit` since v2.1.283 (2026-09-25). It reads CLAUDE.md, CLAUDE.local.md, AGENTS.md, rules, skills, commands, subagents and output styles. It flags patterns written for older models, references to files or commands that no longer exist, and files that contradict each other. Since v2.1.335 (2026-12-02) it also flags broad \"ask before anything\" rules and \"always delegate\" instructions. It proposes edits and changes nothing until you say so.\n2. `harness-audit`: `/claude-api harness-audit`, added in v2.1.335 (2026-12-02). It reads agent code you wrote against the Claude API or Agent SDK and looks for loop limits, sub-agent setups, context management, injected reminders and session-start code written for older models, then proposes a diff.\n\nIn the unhobbling post, eight known anti-patterns were planted in a support-desk agent and the audits were run. Cost per ticket fell from 2.23¢ to 1.72¢ and accuracy rose from 99.1% to 99.9%.\n\n**4. How to decide what survives: ablation.** Take one support out, rerun the same evals, compare accuracy and cost. Keep it only if removing it makes results worse beyond noise. In the harness design post the planner survived: without it the generator under-scoped the app. One final completion check survived too. Claude Code's `/goal` is that check: a prompt-based Stop hook where a separate small model (Haiku by default) reads the transcript after each turn and says whether the condition is met. What tends to survive is what gives the model information or independence it lacks. What tends to go is what only adds caution.",
+    "zh": "**1. 每个脚手架都编码了一个关于弱点的假设。** 把这个假设写下来，你就能检验它是否还成立。下面是 Anthropic 公开过的几个，以及让它们退役的原因：\n\n| 脚手架 | 它弥补的弱点 | 后来的变化 | 来源 |\n|---|---|---|---|\n| 阶段之间重置上下文 | Sonnet 4.5 在窗口变满时会提前收尾（“上下文焦虑”） | Opus 4.5 加上自动压缩：不再需要重置 | harness 设计文章，2026-03-24 |\n| 拆成冲刺，每个冲刺签一份契约 | 长任务会失去连贯性 | Opus 4.6：冲刺被拿掉 | 同上 |\n| 每个冲刺后都有评估者 | 生成者会批准自己没做完的工作 | 改为最后一次性评估，且只对接近模型能力边界的任务才值得 | 同上 |\n| 冗长的规则清单；TodoWrite 描述约 9,100 字符 | 老模型需要明确、逐条列出的规则 | Claude 5：系统提示词删掉 80% 以上，判断优先于规则 | Claude 5 文章，2026-07-24 |\n| “格外小心”之类的强调语 | 注意力不足的模型 | 成本 +11%，准确率没有提高 | unhobbling 文章，2026-12-08 |\n| 每次工具调用都加审查者 | 单步不可靠 | 成本 +89%，准确率没有提高 | 同上 |\n| 强制委派给子智能体 | 单个窗口会溢出 | 被强制而非自主选择时，成本 +55% | 同上 |\n| 很小的可见 token 预算 | 失控的开销 | 6k 预算下班次末段工单解决 41%，40k 时为 100% | 同上 |\n\n**2. 被挪走而不是被删掉的部分。** 并不是所有东西都消失了。在 Claude 5 的重写中，关于验证和代码审查的指令从每次都加载的提示词里挪到了技能里，只在需要时加载（渐进式披露）。冗长的示例变成了接口设计：一个命名清楚、schema 清晰的工具，比三段示例教得更多。自动记忆取代了旧的 `#` 快捷键来保存笔记。原则是：不要为五十轮里只有一轮用得上的知识，每一轮都付费。\n\n**3. 替你做这件事的审计。** Claude Code 现在自带两个自我审计：\n\n1. `prompt-audit`：v2.1.221（2026-08-03）加入 `claude-api` 技能，自 v2.1.283（2026-09-25）起可以用 `/doctor prompt-audit` 调用。它读取 CLAUDE.md、CLAUDE.local.md、AGENTS.md、规则、技能、命令、子智能体和输出风格，标出为老模型写的模式、引用了已不存在的文件或命令的地方，以及彼此矛盾的文件。自 v2.1.335（2026-12-02）起，它还会标出宽泛的“做任何事前先问”规则和“总是委派”的指令。它只提出修改建议，在你同意之前什么都不改。\n2. `harness-audit`：`/claude-api harness-audit`，v2.1.335（2026-12-02）加入。它读取你基于 Claude API 或 Agent SDK 写的智能体代码，查找为老模型写的循环上限、子智能体设置、上下文管理、注入的提醒和会话启动代码，然后给出 diff。\n\n在 unhobbling 文章里，研究者在一个客服智能体中预埋了 8 个已知反模式，再运行这些审计。单张工单成本从 2.23 美分降到 1.72 美分，准确率从 99.1% 升到 99.9%。\n\n**4. 如何决定留下什么：消融实验。** 拿掉一个支撑，重跑同一套评测，比较准确率和成本。只有拿掉后结果变差、且超出噪声范围，才把它留下。在 harness 设计文章里，规划者被留了下来：没有它，生成者会把应用的范围做小。最后的一次完成检查也留了下来。Claude Code 的 `/goal` 就是这种检查：一个基于提示词的 Stop 钩子，每轮结束后由一个独立的小模型（默认 Haiku）读取对话记录，判断条件是否已经满足。留下来的往往是给模型提供它缺少的信息或独立性的东西；被拿掉的往往是只增加谨慎的东西。"
+  },
+  "why": {
+    "en": "Scaffolding is a bet on a specific model's weaknesses, and the bet expires with every release. A rule that saved Sonnet 4.5 from quitting early tells Opus 5.5 to distrust its own judgment. Because the rule still \"works\" (nothing visibly breaks), nobody notices the cost: tokens re-read on every turn, attention split between your task and forty instructions, and behaviour pinned to the level of the model the rule was written for.\n\nThe Claude 5 post states the shift directly: judgment over rules. Older models needed enumerated instructions because they could not reliably infer intent. Newer ones infer it, and over-specified instructions make them worse, because they follow the letter. The memory post found the same: rules like \"record only failures\" weakened stronger models compared with saying what memory is for.\n\nRemoving is still not the same as never adding. The harness design post priced it: a solo run cost $9 and 20 minutes and its core feature was broken; the full planner–generator–evaluator harness cost $200 and 6 hours and worked. Scaffolding pays where the task is at the edge of the model's ability. The mistake is keeping it after the edge has moved. That is why the method is ablation on every release rather than a one-time cleanup: the edge moves every few months.\n\nThere is a recursive reason too. The audits that find old scaffolding are themselves part of the harness, and they run on the current model. Each new model is better at spotting what the old harness assumed about the old model. In the unhobbling test the audits did not trade accuracy for cost: removing the planted anti-patterns made the agent both cheaper and more accurate. Less instruction left more room for the model's own reasoning.",
+    "zh": "脚手架是对某个特定模型弱点下的赌注，而每次模型更新，这个赌注就会到期。一条让 Sonnet 4.5 不再提前放弃的规则，到了 Opus 5.5 那里就变成“别相信你自己的判断”。因为规则仍然“有效”（没有任何东西明显出错），所以没人注意到代价：每一轮都要重读的 token，在你的任务和四十条指令之间被分散的注意力，以及被钉死在当初那个模型水平上的行为。\n\nClaude 5 那篇文章直接点明了这个转变：判断优先于规则。老模型需要逐条列出的指令，因为它们无法可靠地推断意图。新模型能推断，而过度具体的指令反而让它们变差，因为它们会照字面执行。记忆那篇文章也发现了同样的现象：与其写“只记录失败”这类规则，不如说明记忆是用来做什么的；前者反而削弱了更强的模型。\n\n但“删”不等于“永远不加”。harness 设计文章算过账：单独跑一次花了 9 美元、20 分钟，核心功能是坏的；完整的规划者—生成者—评估者 harness 花了 200 美元、6 小时，结果能用。在接近模型能力边界的任务上，脚手架是值得的。错误在于边界移动之后还留着它。这就是为什么方法是“每次更新都做消融”，而不是一次性大扫除：这条边界每隔几个月就会移动一次。\n\n这里还有一个递归的原因。负责找出旧脚手架的审计本身也是 harness 的一部分，而它们运行在当前的模型上。每个新模型都更擅长看出旧 harness 对旧模型做了哪些假设。在 unhobbling 的测试里，审计并没有用准确率换成本：删掉预埋的反模式后，智能体既更便宜又更准确。指令少了，留给模型自己推理的空间就多了。"
+  },
+  "rule": {
+    "en": "For every rule, reviewer and checkpoint, write down the weakness it covers. On every model release, remove it, rerun your evals, and keep it only if the results get worse without it.",
+    "zh": "为每条规则、每个审查者、每个检查点写下它弥补的弱点。每次模型更新时，把它拿掉，重跑评测，只有拿掉后结果变差才把它留下。"
+  },
+  "trap": {
+    "en": "The trap is a ratchet: rules go in after every failure and never come out. Something goes wrong, so you add \"NEVER do X\" in capitals. A month later something else goes wrong, so you add \"ALWAYS run the reviewer\". A year later the file has forty rules, each written against a failure of a model you no longer use. The current model reads all forty on every turn and follows them literally, so it is slower, more cautious and more expensive than it would be with none of them, and nobody can tell which rules still matter because none of them says why it exists.\n\nThe opposite trap is deleting the verifier along with the scaffolding. Caution boosters, per-step reviewers and forced delegation can go. The one final check against real evidence (a build, a test run, a screenshot, a `/goal` condition) stays, because it supplies information the model cannot produce by thinking harder. Delete caution, keep evidence.",
+    "zh": "陷阱是一个只进不出的棘轮：每次出错就加一条规则，却从来不删。出了问题，你就用大写写上 “NEVER do X”；一个月后又出了别的问题，你再加一条 “ALWAYS run the reviewer”。一年后文件里有四十条规则，每一条都是针对一个你早已不用的模型的失败写的。现在的模型每一轮都把这四十条读一遍，并照字面执行，于是它比一条规则都没有时更慢、更谨慎、更贵；而且没人知道哪些规则还重要，因为没有一条写明了自己为什么存在。\n\n相反的陷阱是把验证者连同脚手架一起删掉。谨慎强调语、逐步审查者、强制委派都可以删。但那一次基于真实证据的最终检查（一次构建、一次测试、一张截图、一个 `/goal` 条件）必须保留，因为它提供的是模型再怎么努力思考也产生不了的信息。删掉谨慎，保留证据。"
+  },
+  "analogy": {
+    "en": "Think of the falsework under a concrete bridge: timber and steel supports that hold the arch while the concrete cures. Without them the arch collapses on day one. Leave them in after it has cured, and they block the river, cost money to maintain, and hide whether the arch can actually carry its load. Good engineers plan when each support comes out, and remove them one at a time while watching for movement.",
+    "zh": "想象混凝土桥下的临时支架：在混凝土养护期间撑住拱圈的木架和钢架。第一天没有它们，拱圈就会塌。可等混凝土养护好了还不拆，它们就会挡住河道、花钱维护，还让人看不出拱圈到底能不能自己承重。好的工程师会提前规划每根支架什么时候拆，并且一根一根地拆，边拆边观察有没有变形。"
+  },
+  "analogyBreaks": {
+    "en": "Concrete cures on a known schedule, the same way every time. Models improve unevenly: a new release can drop one weakness and keep another, so you cannot schedule removals in advance. And some supports turn out to be load-bearing (the planner in the harness design post), which only an ablation run reveals.",
+    "zh": "混凝土的养护时间是已知的，每次都一样。模型的进步却不均匀：新版本可能消除了一个弱点，却保留了另一个，所以你无法提前排好拆除时间。而且有些支架其实是承重的（harness 设计文章里的规划者），只有做消融实验才能发现。"
+  },
+  "timeline": [
+    {
+      "date": "2025-09-29",
+      "en": "Context engineering post: find the smallest set of high-signal tokens. The harness's job is framed as removing tokens, not adding instructions.",
+      "zh": "上下文工程文章：找出最小的一组高信号 token。harness 的工作被定义为删减 token，而不是增加指令。",
+      "src": "https://www.anthropic.com/research/effective-context-engineering-for-ai-agents"
+    },
+    {
+      "date": "2025-10-08",
+      "en": "Claude Code's system prompt shrinks by 1.4k tokens: the first visible cut.",
+      "zh": "Claude Code 的系统提示词减少 1.4k token：第一次能看到的削减。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2025-10-16",
+      "ver": "2.0.20",
+      "en": "Skills ship. Procedures can move out of the always-loaded prompt and load only when relevant.",
+      "zh": "技能（Skills）发布。流程性内容可以从每次都加载的提示词里移出去，只在相关时加载。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2025-11-26",
+      "en": "Long-running harness post adds scaffolding: an initializer agent, a JSON feature list and a progress file, because agents declared victory too early.",
+      "zh": "长时运行 harness 文章增加了脚手架：初始化智能体、JSON 功能清单和进度文件，因为智能体会过早宣布完成。",
+      "src": "https://www.anthropic.com/research/effective-harnesses-for-long-running-agents"
+    },
+    {
+      "date": "2026-03-03",
+      "en": "skill-creator gains evals. The post notes that capability-uplift skills can become obsolete as models improve, and evals show when.",
+      "zh": "skill-creator 加入评测。文章指出，随着模型变强，“能力提升型”技能可能会过时，而评测能告诉你什么时候过时。",
+      "src": "https://claude.com/blog/improving-skill-creator-test-measure-and-refine-agent-skills"
+    },
+    {
+      "date": "2026-03-24",
+      "en": "Harness design post: Opus 4.5 removes the need for context resets, Opus 4.6 removes sprints, and the evaluator moves to one final pass. The planner stays.",
+      "zh": "harness 设计文章：Opus 4.5 不再需要上下文重置，Opus 4.6 不再需要冲刺，评估者改为最后一次性评估。规划者保留。",
+      "src": "https://www.anthropic.com/research/harness-design-long-running-apps"
+    },
+    {
+      "date": "2026-05-11",
+      "ver": "2.1.139",
+      "en": "/goal: one completion condition, judged after each turn by a separate small model, instead of reviews scattered through the work.",
+      "zh": "/goal：一个完成条件，每轮结束后由一个独立的小模型判断，取代分散在工作过程中的多次审查。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-07-24",
+      "en": "Over 80% of Claude Code's system prompt removed for Claude 5 models, with no measurable loss on coding evals. Judgment over rules.",
+      "zh": "Claude Code 为 Claude 5 代模型删掉了 80% 以上的系统提示词，编码评测没有可测量的下降。判断优先于规则。",
+      "src": "https://claude.dev/blog/the-new-rules-of-context-engineering-for-claude-5-generation-models/"
+    },
+    {
+      "date": "2026-08-03",
+      "ver": "2.1.221",
+      "en": "prompt-audit added to the claude-api skill: it finds prompts and tool descriptions written for older models.",
+      "zh": "claude-api 技能加入 prompt-audit：找出为老模型写的提示词和工具描述。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-09-25",
+      "ver": "2.1.283",
+      "en": "/doctor prompt-audit checks your own CLAUDE.md, rules, skills, commands and agents, and proposes edits without making them.",
+      "zh": "/doctor prompt-audit 检查你自己的 CLAUDE.md、规则、技能、命令和智能体，只提出修改建议，不直接修改。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-12-02",
+      "ver": "2.1.335",
+      "en": "harness-audit finds agent code written for older models. prompt-audit now also flags broad ask-first rules and always-delegate instructions.",
+      "zh": "harness-audit 找出为老模型写的智能体代码。prompt-audit 现在还会标出宽泛的“先问再做”规则和“总是委派”的指令。",
+      "src": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+    },
+    {
+      "date": "2026-12-08",
+      "en": "Unhobbling post prices the old patterns: +89% for a reviewer on every call, +55% for mandatory delegation. Removing eight anti-patterns made the agent cheaper and more accurate.",
+      "zh": "unhobbling 文章给旧模式标了价：每次调用都审查 +89%，强制委派 +55%。删掉 8 个反模式后，智能体更便宜也更准确。",
+      "src": "https://claude.dev/blog/unhobbling-agent-harnesses/"
+    }
+  ],
+  "doNow": [
+    {
+      "title": {
+        "en": "Run the prompt audit on your own setup",
+        "zh": "对你自己的设置运行 prompt audit"
+      },
+      "body": {
+        "en": "Run it in any repo. It reads your user-level rules too, so the findings apply to every project. Read each proposal and accept them one at a time; nothing changes until you say so.",
+        "zh": "在任意仓库里运行。它也会读取你的用户级规则，所以发现的问题适用于所有项目。逐条阅读建议，一条一条地接受；在你同意之前什么都不会改。"
+      },
+      "code": "/doctor prompt-audit"
+    },
+    {
+      "title": {
+        "en": "Update, then audit any agent code you wrote",
+        "zh": "先更新，再审计你写的智能体代码"
+      },
+      "body": {
+        "en": "harness-audit needs v2.1.335 or later. Run it in a repo where you call the Claude API or the Agent SDK directly.",
+        "zh": "harness-audit 需要 v2.1.335 或更高版本。在你直接调用 Claude API 或 Agent SDK 的仓库里运行。"
+      },
+      "code": "claude update\nclaude\n/claude-api harness-audit"
+    },
+    {
+      "title": {
+        "en": "Ask for a ledger: what each rule is for",
+        "zh": "要一份台账：每条规则是干什么的"
+      },
+      "body": {
+        "en": "The audit finds known patterns. This finds rules that no longer have a reason. Claude proposes; you decide.",
+        "zh": "审计能找出已知的模式；这一步能找出已经没有理由存在的规则。Claude 提建议，你来决定。"
+      },
+      "code": "Read every file in ~/.claude/rules and this repo's CLAUDE.md. Make a table: rule, the failure it prevents, whether the model you are running on still makes that failure, and keep / rewrite / delete. Mark rules that contradict each other or describe setup that does not exist on this machine. Do not edit anything; show me the table.",
+      "codeZh": "读取 ~/.claude/rules 下的每个文件和这个仓库的 CLAUDE.md。做一张表：规则、它防止的失败、你当前运行的模型是否还会犯这个错、保留 / 改写 / 删除。标出彼此矛盾的规则，以及描述了本机并不存在的设置的规则。不要修改任何东西，只把表给我看。"
+    },
+    {
+      "title": {
+        "en": "Replace step-by-step reviews with one final check",
+        "zh": "用一次最终检查取代逐步审查"
+      },
+      "body": {
+        "en": "Instead of a reviewer after every edit, set one condition that needs real evidence. A separate model checks it after each turn, and Claude keeps working until it is met.",
+        "zh": "不要每次编辑后都安排审查者，而是设一个需要真实证据的条件。每轮结束后由一个独立的模型检查，Claude 会一直工作到条件满足。"
+      },
+      "code": "/goal npm run build exits 0, and every file in content/improve has a non-empty zh for every en field"
+    },
+    {
+      "title": {
+        "en": "Date and justify every rule you keep",
+        "zh": "给保留的每条规则写上日期和理由"
+      },
+      "body": {
+        "en": "A rule with its reason and date can be tested at the next release. A rule without one can only be kept forever or deleted blindly.",
+        "zh": "带着理由和日期的规则，可以在下一次模型更新时被检验；没有理由的规则，只能永远留着或盲目删掉。"
+      },
+      "code": "For each rule we decided to keep, add one line under it: \"Why: <the failure it prevents>. Added: <date>. Recheck on the next model release.\" Then list the rules that have no clear failure behind them, so I can decide whether to delete them.",
+      "codeZh": "对我们决定保留的每条规则，在它下面加一行：“原因：<它防止的失败>。添加于：<日期>。下次模型更新时复查。” 然后列出背后没有明确失败案例的规则，让我决定是否删除。"
+    }
+  ],
+  "yours": {
+    "project": "~/.claude/rules (all projects)",
+    "en": "Your eight global rule files load into every session in all your repos, so they are your biggest harness. Several are the patterns the audits now flag:\n\n- `performance.md` still tells Claude to pick between Haiku 4.5, Sonnet 4.5 and Opus 4.5. The session building this page runs on Opus 5.5, so the rule describes models three generations old.\n- `agents.md` says to invoke the planner, code-reviewer, tdd-guide and architect agents immediately \"without user prompt\", and to \"always\" run independent work as parallel agents. That is the always-delegate instruction prompt-audit has flagged since v2.1.335, and the unhobbling post put mandatory delegation at +55% cost per task.\n- The files lean on 务必 / 绝不 (MUST / NEVER) emphasis. The Claude 5 post's advice is judgment over rules: say what you want and why.\n- `hooks.md` describes hooks \"in ~/.claude/settings.json\", but that file holds only `model`, `effortLevel` and `autoUpdatesChannel`. The hooks live in `~/.claude/hooks/hooks.json`, which Claude Code does not load as settings. A rule that describes scaffolding that is not there is the \"references something missing\" case prompt-audit looks for.\n\nYou have Claude Code 2.1.332 installed. `/doctor prompt-audit` works now; `harness-audit` needs `claude update` first (v2.1.335).",
+    "zh": "你的 8 个全局规则文件会加载到你所有仓库的每一个会话里，所以它们是你最大的 harness。其中好几处正是审计工具现在会标出的模式：\n\n- `performance.md` 还在让 Claude 在 Haiku 4.5、Sonnet 4.5 和 Opus 4.5 之间选择。正在构建这一页的会话跑在 Opus 5.5 上，所以这条规则描述的是落后三代的模型。\n- `agents.md` 要求“无需用户提示”就立即调用 planner、code-reviewer、tdd-guide 和 architect 智能体，并且对独立操作“务必”并行执行。这正是 prompt-audit 自 v2.1.335 起会标出的“总是委派”指令；unhobbling 文章测得强制委派会让单个任务成本上升 55%。\n- 这些文件大量使用“务必 / 绝不”这类强调。Claude 5 文章的建议是判断优先于规则：说清你想要什么、为什么。\n- `hooks.md` 说钩子配置“位于 ~/.claude/settings.json”，但这个文件里只有 `model`、`effortLevel` 和 `autoUpdatesChannel`。钩子实际放在 `~/.claude/hooks/hooks.json`，而 Claude Code 不会把它当作设置文件加载。一条描述了并不存在的脚手架的规则，正是 prompt-audit 要找的“引用了不存在的东西”。\n\n你装的是 Claude Code 2.1.332。`/doctor prompt-audit` 现在就能用；`harness-audit` 需要先 `claude update`（v2.1.335）。"
+  },
+  "check": [
+    {
+      "q": {
+        "en": "A rule has been in your CLAUDE.md for a year and nothing seems to go wrong with it. Why is that not evidence it should stay?",
+        "zh": "一条规则在你的 CLAUDE.md 里放了一年，好像也没出什么问题。为什么这不能证明它应该留下？"
+      },
+      "a": {
+        "en": "Because its cost is invisible: tokens on every turn, diluted attention, and behaviour held to an older model's level. The only evidence is an ablation: remove it, rerun the same tasks, and compare accuracy and cost. If nothing gets worse, the rule was paying for nothing.",
+        "zh": "因为它的代价是看不见的：每一轮的 token、被稀释的注意力，以及被限制在老模型水平的行为。唯一的证据是消融实验：拿掉它，重跑同样的任务，比较准确率和成本。如果什么都没变差，这条规则就是在为空气付费。"
+      }
+    },
+    {
+      "q": {
+        "en": "In the unhobbling test, removing eight anti-patterns made the agent cheaper. Why did accuracy also go up instead of down?",
+        "zh": "在 unhobbling 测试里，删掉 8 个反模式让智能体变便宜了。为什么准确率也上升了，而不是下降？"
+      },
+      "a": {
+        "en": "The patterns (caution boosters, per-call reviewers, forced delegation, tight budgets) added steps and constraints without adding information. Removing them freed tokens and attention for the actual task. The 6k-budget case shows it most clearly: a visible budget made the agent cut corners late in the shift, solving 41% instead of 100%.",
+        "zh": "这些模式（谨慎强调语、每次调用的审查者、强制委派、紧张的预算）增加了步骤和约束，却没有增加信息。删掉它们后，token 和注意力被释放出来用于真正的任务。6k 预算的例子最明显：可见的预算让智能体在班次后段偷工减料，只解决了 41%，而不是 100%。"
+      }
+    },
+    {
+      "q": {
+        "en": "The harness design post removed sprints and per-sprint evaluation but kept the planner. What does that tell you about how to decide?",
+        "zh": "harness 设计文章拿掉了冲刺和每个冲刺后的评估，却保留了规划者。这说明应该怎么做决定？"
+      },
+      "a": {
+        "en": "That removals are decided one piece at a time by testing, not by a general belief that less is better. The planner still supplied something the model lacked (without it the generator under-scoped the app), so it was load-bearing. The per-sprint evaluator only added caution once the model stayed coherent.",
+        "zh": "说明要一件一件地通过测试来决定删什么，而不是凭“越少越好”的笼统信念。规划者仍然提供了模型缺少的东西（没有它，生成者会把应用范围做小），所以它是承重的。而在模型能保持连贯之后，每个冲刺后的评估者只是在增加谨慎。"
+      }
+    },
+    {
+      "q": {
+        "en": "Which kind of check should survive almost every cleanup, and why?",
+        "zh": "哪一种检查几乎在每次清理中都应该保留？为什么？"
+      },
+      "a": {
+        "en": "One final check against real evidence: a build, a test run, a screenshot, a /goal condition read by a separate model. It supplies information the model cannot get by thinking harder (did it actually work?) and independence from the agent that did the work. Caution adds neither.",
+        "zh": "一次基于真实证据的最终检查：一次构建、一次测试、一张截图、一个由独立模型判断的 /goal 条件。它提供的是模型再怎么想也得不到的信息（到底成没成），以及独立于做事者的判断。谨慎二者都提供不了。"
+      }
+    },
+    {
+      "q": {
+        "en": "What makes removing scaffolding a recursive improvement rather than ordinary cleanup?",
+        "zh": "为什么说拆除脚手架是一种递归式改进，而不只是普通的清理？"
+      },
+      "a": {
+        "en": "The thing being improved is the improver's own setup, and the tools that do it (prompt-audit, harness-audit) run on the current model. Each new model is better at spotting what the old harness assumed, so every release makes the next audit sharper.",
+        "zh": "因为被改进的是改进者自己的设置，而做这件事的工具（prompt-audit、harness-audit）运行在当前模型上。每个新模型都更擅长看出旧 harness 做了哪些假设，所以每次更新都会让下一次审计更敏锐。"
+      }
+    }
+  ],
+  "sources": [
+    {
+      "t": "The new rules of context engineering for Claude 5 generation models (2026-07-24)",
+      "u": "https://claude.dev/blog/the-new-rules-of-context-engineering-for-claude-5-generation-models/",
+      "k": "blog"
+    },
+    {
+      "t": "Unhobbling agent harnesses (2026-12-08)",
+      "u": "https://claude.dev/blog/unhobbling-agent-harnesses/",
+      "k": "blog"
+    },
+    {
+      "t": "Harness design for long-running application development (2026-03-24)",
+      "u": "https://www.anthropic.com/research/harness-design-long-running-apps",
+      "k": "post"
+    },
+    {
+      "t": "Effective harnesses for long-running agents (2025-11-26)",
+      "u": "https://www.anthropic.com/research/effective-harnesses-for-long-running-agents",
+      "k": "post"
+    },
+    {
+      "t": "Effective context engineering for AI agents (2025-09-29)",
+      "u": "https://www.anthropic.com/research/effective-context-engineering-for-ai-agents",
+      "k": "post"
+    },
+    {
+      "t": "Equipping agents for the real world with Agent Skills (2025-10-16)",
+      "u": "https://www.anthropic.com/research/equipping-agents-for-the-real-world-with-agent-skills",
+      "k": "post"
+    },
+    {
+      "t": "Improving skill-creator: test, measure, and refine Agent Skills (2026-03-03)",
+      "u": "https://claude.com/blog/improving-skill-creator-test-measure-and-refine-agent-skills",
+      "k": "blog"
+    },
+    {
+      "t": "Memory and /doctor prompt-audit, Claude Code docs",
+      "u": "https://code.claude.com/docs/en/memory",
+      "k": "docs"
+    },
+    {
+      "t": "/goal, Claude Code docs",
+      "u": "https://code.claude.com/docs/en/goal",
+      "k": "docs"
+    },
+    {
+      "t": "Claude Code CHANGELOG: v2.0.20, v2.1.139, v2.1.221, v2.1.283, v2.1.335",
+      "u": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md",
+      "k": "changelog"
+    }
+  ],
+  "related": [
+    "improvement-loop",
+    "eval-loops",
+    "agents-improving-agents"
+  ]
+}

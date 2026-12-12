@@ -1,0 +1,382 @@
+{
+  "id": "h6-any-model",
+  "track": "harness",
+  "order": 7,
+  "title": {
+    "en": "Any model: swap the brain, keep the harness",
+    "zh": "任意模型：换掉大脑，保留 harness"
+  },
+  "hook": {
+    "en": "Step 6 points the same SDK at a local IBM Granite model by changing one base URL. The loop, tools, gate, budget and phases all keep working. That shows how much of the result the harness carries. It also shows that a compatible API is not compatible behaviour: the same request now meets a model that uses your tools differently.",
+    "zh": "第 6 步只改了一个 base URL，就让同一个 SDK 改用本地的 IBM Granite 模型。循环、工具、闸门、预算、阶段全都照常工作。这说明结果有多大一部分是 harness 撑起来的。它同时也说明，API 兼容不等于行为兼容：同样的请求，换来的是一个用工具方式不同的模型。"
+  },
+  "minutes": 20,
+  "lastChecked": "2026-12-12",
+  "credit": {
+    "en": "Step 6 of Tejas Kumar's workshop \"Build a Coding Agent Harness From an Empty Loop\" (AI Engineer Code Summit 2026). Code from TejasQ/harness-workshop, MIT. Explanations, derivations and exercises written for this site.",
+    "zh": "Tejas Kumar 工作坊《从一个空循环构建编码智能体 harness》（AI Engineer Code Summit 2026）第 6 步。代码来自 TejasQ/harness-workshop，MIT 许可。讲解、推导和练习为本站原创。"
+  },
+  "stage": 6,
+  "breaks": "malformed",
+  "widgets": [
+    "failure-math"
+  ],
+  "narration": [
+    {
+      "focus": "model",
+      "en": "Until now the model was a constant: Claude Haiku 5.5, in the cloud. Today it becomes a variable. Watch how little code that takes.",
+      "zh": "到目前为止，模型一直是个常量：云端的 Claude Haiku 5.5。今天它变成一个变量。看看这只需要多少代码。"
+    },
+    {
+      "focus": "swap",
+      "en": "One new file, model.ts. If the MODEL name doesn't start with claude, the client gets a different base URL: Ollama on localhost. Same SDK, same message format, a different brain behind it.",
+      "zh": "新增一个文件 model.ts。如果 MODEL 的名字不以 claude 开头，客户端就换一个 base URL：本机上的 Ollama。同一个 SDK，同一种消息格式，背后换了一个大脑。"
+    },
+    {
+      "focus": "context",
+      "en": "Now look at context.ts. Caching, compaction and the beta flags are Claude API features. A local server doesn't know them, so the harness sends the plain request. The bill drops to zero, and the safety nets that kept long runs cheap and short go with it.",
+      "zh": "再看 context.ts。缓存、压缩和 beta 标志都是 Claude API 的功能。本地服务器不认识它们，所以 harness 发送最朴素的请求。账单降到零，而那些让长任务保持便宜、保持简短的安全网也一起没了。"
+    },
+    {
+      "focus": "loop",
+      "en": "Now what didn't change: agent.ts, tools.ts, guardrails.ts, phases.ts. The loop still runs tool calls, the gate still asks before bash, the caps still stop a runaway. None of that lived in the model.",
+      "zh": "再看没变的：agent.ts、tools.ts、guardrails.ts、phases.ts。循环照样执行工具调用，闸门照样在 bash 之前询问，上限照样拦住失控。这些从来都不在模型里。"
+    },
+    {
+      "focus": "tools",
+      "en": "In the live demo the small model first answered a question about package.json from general knowledge instead of reading the file. Only a more explicit request made it call read_file. That's the break for this lesson: same tools, worse tool use.",
+      "zh": "现场演示中，这个小模型被问到 package.json 时，先凭常识作答，而没有去读文件。直到请求说得更明确，它才调用 read_file。这就是本课的故障：工具一样，用得更差。"
+    },
+    {
+      "focus": "registry",
+      "en": "Here is the reason. The model only knows your tools through their descriptions, and you wrote those descriptions while watching Claude. A new model reads the same words and acts differently. Your tool descriptions are tuned to one model, so they don't carry over to the next.",
+      "zh": "原因在这里。模型只通过描述来认识你的工具，而这些描述是你一边观察 Claude 一边写的。新模型读同样的文字，却会有不同的行为。你的工具描述是按一个模型调好的，所以不会自动适用于下一个。"
+    },
+    {
+      "focus": "gate",
+      "en": "And the gate earns its keep here. When a model is weaker, more of its proposals are wrong. A harness that checks inputs, returns readable errors and asks before damage turns a weaker model into a slower one rather than a dangerous one.",
+      "zh": "闸门在这里体现价值。模型越弱，它提出的方案错的就越多。一个检查输入、返回可读错误、在造成破坏前先询问的 harness，能让弱模型只是变慢，而不是变危险。"
+    },
+    {
+      "focus": "swap",
+      "en": "So the rule: a model swap is a behaviour change, not a configuration change. Swap at one seam, strip what the new provider can't do, and re-run your evals before you believe the swap worked.",
+      "zh": "所以规则是：换模型是行为变更，不是配置变更。在一个接缝处替换，去掉新提供方做不到的功能，并在相信替换成功之前重新跑一遍评测。"
+    }
+  ],
+  "see": {
+    "en": "You run `ollama pull granite4:tiny-h`, then `MODEL=granite4:tiny-h pnpm start`. The same `you>` prompt appears. You give it a step 5 job and it runs: tool calls print, the y/N gate asks before bash, the cost line reads $0.0000 on every call, and the cached-token count stays at zero.\n\nIn the talk the speaker turned Wi-Fi off to make the point that nothing leaves the laptop. The first attempt failed with `EHOSTUNREACH` because he was on a branch that still sent every call to the cloud. That is a small lesson in itself: the model choice lives in one file, and if that file isn't there, nothing else in the code notices.\n\nThen came the behaviour difference. Asked about package.json, Granite first answered in general terms about what package.json files usually contain. Told plainly to read this repository's file, it called `read_file` and reported what `pnpm start` really runs. Asked to write a file about a famous singer, it wrote a long biography from its own training data, with no lookup to check any of it, and saved it to disk through the same `write_file` tool. The harness carried the work. The model decided how well it was used.",
+    "zh": "你先运行 `ollama pull granite4:tiny-h`，再运行 `MODEL=granite4:tiny-h pnpm start`。同样的 `you>` 提示符出现了。你交给它一个第 5 步的任务，它就跑起来：工具调用照常打印，y/N 闸门在 bash 之前询问，每次调用的费用行都显示 $0.0000，缓存 token 数一直是零。\n\n讲座里，讲者把 Wi-Fi 关掉，以此说明什么都不会离开这台笔记本。第一次尝试失败了，报 `EHOSTUNREACH`，因为他所在的分支仍然把每次调用都发往云端。这本身就是一个小教训：模型选择只住在一个文件里，如果那个文件不在，代码的其他部分不会察觉。\n\n接着出现了行为上的差异。被问到 package.json 时，Granite 先泛泛地讲 package.json 文件通常包含什么。直到明确要求它读取这个仓库里的文件，它才调用 `read_file`，并说出 `pnpm start` 实际运行的是什么。让它写一个关于某位知名歌手的文件，它就凭训练数据写了一篇长长的传记，没有任何核查，然后通过同一个 `write_file` 工具存到磁盘上。干活靠的是 harness，用得好不好由模型决定。"
+  },
+  "inside": {
+    "en": "**1. Why one base URL is enough.** The Anthropic SDK is an HTTP client for one wire format: a POST to `/v1/messages` carrying `model`, `system`, `tools`, `messages`, `max_tokens`, answered with `content` blocks and a `stop_reason`. Ollama implements that format on `localhost:11434`. So `new Anthropic({ baseURL, apiKey: \"ollama\" })` gives you an object with the same methods, the same types and the same response shape. The key is a placeholder because the local server doesn't check it. Nothing above the client can tell the difference, which is exactly why agent.ts doesn't change.\n\n**2. What is portable and what is not.** Split the request into the part the loop needs and the part that is an optimisation:\n\n| Part | Needed for the loop to work? | Claude API | Ollama compatibility layer |\n|---|---|---|---|\n| messages, system, max_tokens | yes | yes | yes |\n| tools, tool_use, tool_result, is_error | yes | yes | yes (tool_choice controls are not) |\n| stop_reason = tool_use / end_turn | yes | yes | yes |\n| cache_control (prompt caching) | no, cost only | yes | no |\n| server compaction (context_management + beta flag) | no, length only | yes | no |\n| token counting endpoint, batches, citations, PDFs | no | yes | no |\n\nEverything the loop relies on survives the swap. What disappears are the cost and length controls from lesson 4. That is why context.ts makes `CONTEXT` an empty object when `LOCAL` is true: sending fields a server doesn't understand is at best ignored and at worst an error, and the harness has no way to know which in advance.\n\n**3. What you lose when caching and compaction go.** Caching never changed what the model saw. It changed what you paid, and how fast the cached prefix was processed. Locally the dollar price is zero, but the work isn't. Every step still re-reads the whole prompt. Say the system prompt plus tool definitions are S = 2,000 tokens and each step adds k = 1,500 tokens of tool call and result. Step i then sends S + k·(i−1) tokens. Over n steps the model reads:\n\n`total = n·S + k·n(n−1)/2`\n\nFor n = 20 that is 20·2,000 + 1,500·190 = 325,000 tokens of prompt processing (our calculation). The second term is quadratic: double the steps and that part roughly quadruples. On a cloud API with caching, most of those tokens are cache reads, a tenth of the price or less, and the prefix isn't recomputed. On a laptop with no prefix reuse across requests, they are all recomputed. If your machine prefills 500 tokens a second (an assumption, so measure your own), that is about 650 seconds of waiting just to re-read history. Compaction mattered for length too: without it the history grows until it hits the local server's context setting. Small local models often run with short context windows by default, and the oldest turns are cut or the request fails. Check your server's context setting before a long run.\n\n**4. Why a weaker model hurts more than linearly.** Lesson 5's failure math applies directly. If a step succeeds with probability p and a job needs n steps in a row, the job succeeds with probability about pⁿ. Take n = 20:\n\n| per-step p | 20 steps in a row | note |\n|---|---|---|\n| 0.99 | 0.818 | strong model |\n| 0.95 | 0.358 | weaker model, same harness |\n| 0.90 | 0.122 | small model on unfamiliar tools |\n\nA 4-point drop in per-step reliability (0.99 → 0.95) cuts the job success rate by more than half (our calculation). This is why a model that looks fine in a single chat turn falls apart in an agent loop: the loop raises every weakness to the power of n.\n\n**5. What the harness can do about it.** The harness has two levers, and neither needs a better model.\n\n*Lever one: make n smaller.* Phases from lesson 5. Split the 20 steps into 5 phases of 4 and allow one retry per phase. With p = 0.95, a phase succeeds with 0.95⁴ = 0.8145. With one retry it fails only if both tries fail: 1 − 0.1855² = 0.9656. Five phases in a row: 0.9656⁵ = 0.839. The same weak model goes from 36% to 84% (our calculation). It assumes retries are independent and a phase's failure is detectable. The phase note and checks are what make it detectable.\n\n*Lever two: raise p by repairing errors.* Most small-model failures in tool use are malformed calls: a missing required field, the wrong type, a tool name that doesn't exist, or a plain-text answer where a call was needed. If the harness validates the input against the schema before running the tool and returns a clear `is_error` result (\"path is required; it is the file relative to the project root\"), the model gets a second chance inside the same step. If a fraction r of bad calls are fixed after the error, the effective per-step success becomes:\n\n`p_eff = p + (1 − p)·r`\n\nWith p = 0.90 and r = 0.7, p_eff = 0.97, and 20 steps go from 0.122 to 0.97²⁰ = 0.544 (our calculation). The workshop's `runTool` already throws on an unknown tool name and the loop already returns throws as `is_error`. That is the repair channel. A schema check before `run` widens it.\n\n**6. The detection flag is a design decision too.** `LOCAL = !MODEL.startsWith(\"claude\")` is cheap and readable, and it encodes an assumption: every Claude model name starts with \"claude\". That holds for the direct API. It doesn't hold everywhere: a cloud provider's model ID or a gateway alias can carry a prefix. Such a name would be treated as local, and caching would be switched off for a model that supports it. Nothing would break. The run would just cost more, without any error to warn you. A name check is fine for a workshop. In production, decide the provider explicitly (a PROVIDER variable or a config entry) and derive the features from the provider, not from the spelling of the model name.\n\n**7. Price at zero, measure at not-zero.** context.ts prices local calls at $0, which is honest about the API bill and silent about the real costs: wall-clock time, the laptop's power, and the hours you spend tuning prompts for a weaker model. When you compare models, log wall-clock seconds per job and pass rate on the same tasks next to dollars. Dollars alone always pick the local model.",
+    "zh": "**1. 为什么一个 base URL 就够了。** Anthropic SDK 是一种线上格式的 HTTP 客户端：向 `/v1/messages` 发 POST，携带 `model`、`system`、`tools`、`messages`、`max_tokens`，返回 `content` 块和一个 `stop_reason`。Ollama 在 `localhost:11434` 上实现了这种格式。所以 `new Anthropic({ baseURL, apiKey: \"ollama\" })` 得到的对象有同样的方法、同样的类型、同样的返回结构。密钥只是占位符，因为本地服务器不检查它。客户端之上的代码分辨不出区别，这正是 agent.ts 不需要改的原因。\n\n**2. 哪些能移植，哪些不能。** 把请求分成两部分：循环运转所必需的，以及只是优化的：\n\n| 部分 | 循环运转是否必需？ | Claude API | Ollama 兼容层 |\n|---|---|---|---|\n| messages、system、max_tokens | 是 | 支持 | 支持 |\n| tools、tool_use、tool_result、is_error | 是 | 支持 | 支持（不支持 tool_choice 控制） |\n| stop_reason = tool_use / end_turn | 是 | 支持 | 支持 |\n| cache_control（提示词缓存） | 否，只影响费用 | 支持 | 不支持 |\n| 服务端压缩（context_management + beta 标志） | 否，只影响长度 | 支持 | 不支持 |\n| token 计数端点、批处理、引用、PDF | 否 | 支持 | 不支持 |\n\n循环依赖的东西全都在替换后保留下来。消失的是第 4 课的费用与长度控制。所以当 `LOCAL` 为真时，context.ts 把 `CONTEXT` 设为空对象：发送服务器不认识的字段，好的情况是被忽略，坏的情况是报错，而 harness 事先无从知道是哪一种。\n\n**3. 去掉缓存和压缩后损失了什么。** 缓存从来不改变模型看到什么。它改变的是你付多少钱，以及缓存前缀被处理得多快。在本地，美元价格是零，但工作量不是。每一步仍然要重新读完整个提示词。设系统提示词加工具定义为 S = 2,000 token，每一步增加 k = 1,500 token 的工具调用和结果。那么第 i 步发送 S + k·(i−1) 个 token。n 步总共读：\n\n`total = n·S + k·n(n−1)/2`\n\nn = 20 时，就是 20·2,000 + 1,500·190 = 325,000 token 的提示词处理（本站计算）。第二项是二次的：步数翻倍，这一项大约变成四倍。在带缓存的云端 API 上，这些 token 大多是缓存读取，价格只有十分之一甚至更低，前缀也不用重算。在一台不跨请求复用前缀的笔记本上，它们全部要重算。如果你的机器每秒预填充 500 个 token（这是假设，请测你自己的），光是重读历史就要等大约 650 秒。压缩对长度也有作用：没有它，历史会一直增长，直到撞上本地服务器的上下文设置。小型本地模型默认的上下文窗口往往很短，最早的轮次会被截掉，或者请求直接失败。长任务之前先检查服务器的上下文设置。\n\n**4. 为什么弱模型的伤害超过线性。** 第 5 课的失败数学可以直接套用。如果每一步成功的概率是 p，一个任务需要连续 n 步，那么任务成功的概率约为 pⁿ。取 n = 20：\n\n| 每步 p | 连续 20 步 | 说明 |\n|---|---|---|\n| 0.99 | 0.818 | 强模型 |\n| 0.95 | 0.358 | 较弱的模型，同一个 harness |\n| 0.90 | 0.122 | 面对陌生工具的小模型 |\n\n每步可靠性下降 4 个百分点（0.99 → 0.95），任务成功率就砍掉一半以上（本站计算）。这就是为什么一个在单轮聊天里看着不错的模型，放进智能体循环就垮了：循环把每一个弱点都提升到 n 次方。\n\n**5. harness 能做什么。** harness 有两个杠杆，都不需要更好的模型。\n\n*杠杆一：让 n 变小。* 也就是第 5 课的阶段。把 20 步拆成 5 个各 4 步的阶段，每个阶段允许重试一次。当 p = 0.95 时，一个阶段成功的概率是 0.95⁴ = 0.8145。有一次重试，只有两次都失败才算失败：1 − 0.1855² = 0.9656。连续五个阶段：0.9656⁵ = 0.839。同一个弱模型从 36% 提升到 84%（本站计算）。前提是重试相互独立，并且阶段失败能被发现。阶段笔记和检查正是让失败可被发现的东西。\n\n*杠杆二：通过修复错误提高 p。* 小模型在工具使用上的大多数失败都是格式错误的调用：缺少必填字段、类型不对、调用不存在的工具名，或者该调用工具时却直接用文字作答。如果 harness 在运行工具之前按 schema 校验输入，并返回清楚的 `is_error` 结果（\"path 是必填项，它是相对于项目根目录的文件路径\"），模型就能在同一步里得到第二次机会。如果错误调用中有比例 r 在看到错误后被修正，那么每步的有效成功率是：\n\n`p_eff = p + (1 − p)·r`\n\n当 p = 0.90、r = 0.7 时，p_eff = 0.97，20 步的成功率从 0.122 提升到 0.97²⁰ = 0.544（本站计算）。工作坊的 `runTool` 遇到未知工具名已经会抛出异常，循环也已经把异常作为 `is_error` 返回。这就是修复通道。在 `run` 之前加一次 schema 校验，就能把它拓宽。\n\n**6. 检测标志本身也是一个设计决策。** `LOCAL = !MODEL.startsWith(\"claude\")` 便宜又好读，但它隐含一个假设：所有 Claude 模型的名字都以 \"claude\" 开头。直连 API 时成立，但不是处处成立：云服务商的模型 ID 或网关别名可能带前缀。这样的名字会被当成本地模型，一个本来支持缓存的模型就被关掉了缓存。什么都不会坏，只是运行费用变高，而且没有任何错误提醒你。工作坊里用名字判断没问题；在生产环境，应该显式决定提供方（一个 PROVIDER 变量或一个配置项），再由提供方推导出可用功能，而不是由模型名的拼写推导。\n\n**7. 价格记为零，测量时不能当零。** context.ts 把本地调用定价为 $0，这对 API 账单是诚实的，但对真实成本只字未提：等待的时间、笔记本的电费，以及你为一个较弱的模型调提示词所花的工夫。比较模型时，在美元旁边，把同一批任务的每个任务耗时（秒）和通过率也记下来。只看美元，永远会选本地模型。"
+  },
+  "why": {
+    "en": "**Why make the model swappable at all?** The speaker's motivating case was an enterprise with an air-gapped network, where no request may leave the building. More generally there are four reasons teams swap models: data residency, cost at volume, latency, and not wanting to depend on a single vendor. The workshop shows the cheapest way to keep that option open: keep every model-specific choice in one file, so the rest of the harness never imports a vendor detail.\n\n**Why a separate model.ts instead of an if-statement in agent.ts?** Because the loop is the part you will read most and change least. Putting the provider decision inside it would mix two concerns that change for different reasons: how the agent runs, and where the model lives. With model.ts the diff for this whole step is one new file and one changed import, and that tells you the earlier steps were factored well.\n\n**Why strip features rather than emulate them?** Prompt caching can't be emulated by the client. It is a property of the server keeping computed state for a prefix. Compaction could be emulated: you could call the model to summarise old turns yourself. But that is a new feature with its own failure modes (summaries that drop the one fact you needed), and a workshop step should prove one thing at a time. Sending the plain request is the honest baseline: the harness runs, and you see exactly what the optimisations were buying.\n\n**Why price local calls at zero instead of leaving the cost line out?** Because the budget in guardrails.ts counts tokens, not dollars, and it must keep working. The cost function still returns token counts, so the 300,000-token cap still stops a runaway local loop. That matters more locally, not less: a small model is more likely to loop, and a laptop gives no bill to warn you.\n\n**Why this step is in the course.** Lessons 0 to 5 could leave you thinking the agent is the model. This step shows the opposite with a working experiment: you take the strongest component out, put in a much smaller one, and the system still runs, only worse. What still works is what you built. What got worse is what the model contributed. Seeing which is which tells you where to spend effort.",
+    "zh": "**为什么要让模型可替换？** 讲者举的动机是一个网络物理隔离的企业，任何请求都不能出楼。更一般地说，团队换模型有四个原因：数据驻留、规模化后的成本、延迟，以及不想依赖单一厂商。工作坊展示了保留这个选择权最便宜的方式：把所有与模型相关的选择放在一个文件里，让 harness 的其余部分永远不导入任何厂商细节。\n\n**为什么单独建 model.ts，而不是在 agent.ts 里写一个 if？** 因为循环是你读得最多、改得最少的部分。把提供方的判断放进循环，会把两件因为不同原因而变化的事搅在一起：智能体如何运行，以及模型住在哪里。有了 model.ts，这一整步的 diff 就是一个新文件加一处改动的导入，这说明前面几步的拆分做得好。\n\n**为什么去掉功能，而不是模拟它们？** 提示词缓存无法在客户端模拟，它是服务器为某个前缀保存已计算状态的能力。压缩可以模拟：你可以自己调用模型去总结旧的轮次。但那是一个新功能，有它自己的失败方式（总结恰好丢掉你需要的那条事实），而工作坊的一步应该一次只证明一件事。发送朴素请求是诚实的基线：harness 能跑，你也能清楚地看到那些优化原本在帮你省什么。\n\n**为什么本地调用定价为零，而不是干脆去掉费用行？** 因为 guardrails.ts 里的预算按 token 计数，而不是按美元，它必须继续工作。费用函数仍然返回 token 数，所以 300,000 token 的上限照样能拦住失控的本地循环。这一点在本地更重要，而不是更不重要：小模型更容易陷入循环，而笔记本不会给你寄账单来提醒你。\n\n**为什么课程里要有这一步。** 第 0 到第 5 课可能让你以为智能体就是模型。这一步用一个能跑的实验证明了相反的结论：你把最强的组件拿掉，换上一个小得多的，系统仍然能跑，只是变差了。仍然能用的部分，是你搭建的；变差的部分，是模型贡献的。看清哪个是哪个，你就知道该把力气花在哪里。"
+  },
+  "rule": {
+    "en": "Swap the model at one seam and strip what the new provider can't do. A model swap is a behaviour change, not a configuration change, so re-run the same evals and compare pass rate, time and cost before you trust it.",
+    "zh": "在一个接缝处替换模型，并去掉新提供方做不到的功能。换模型是行为变更，不是配置变更，所以在信任它之前，要重跑同一套评测，对比通过率、耗时和费用。"
+  },
+  "trap": {
+    "en": "**The trap is reading \"it ran\" as \"it works\".** The new model answers, tools fire, files appear, and the demo looks like a success. But the Granite demo had two quiet failures in a few minutes. It answered from memory when it should have read a file. And it wrote a long article from training data that nobody checked, then saved it with the same confidence as a verified result. A file on disk is not evidence that its content is true.\n\nThree related traps:\n\n- **Tool descriptions tuned to one model.** You wrote \"Read a text file\" while watching Claude use it well. A smaller model may need the description to say when to use it (\"Use this before answering any question about a file in this project\"). Keep model-specific wording in one place so it doesn't spread through the registry.\n- **Silent feature loss.** Turning caching off on the wrong model (see the name-prefix flag) or losing compaction on a long job doesn't raise an error. It shows up later as a bigger bill or a truncated history. Log which features each request actually used.\n- **Comparing on vibes.** Two models compared on three hand-picked prompts tells you very little. Use the same fixed task set, with checks that inspect outcomes (did the file change, did the test pass), and run each several times. Single runs of a stochastic agent are noise.",
+    "zh": "**陷阱在于把「它跑起来了」当成「它能用」。** 新模型会回答，工具会触发，文件会出现，演示看起来很成功。但 Granite 的演示几分钟内就有两次无声的失败。该读文件时它凭记忆作答。它还凭训练数据写了一篇没人核查的长文，并以对待已核实结果一样的笃定把它存了下来。磁盘上有个文件，不能证明文件内容是真的。\n\n三个相关的陷阱：\n\n- **工具描述只为一个模型调过。** 你写下「Read a text file」时，看到的是 Claude 用得很好。小一些的模型可能需要描述里写明何时使用（「在回答关于本项目中任何文件的问题之前先用它」）。把模型特定的措辞集中放在一处，免得它散落到整个注册表。\n- **功能无声丢失。** 在错误的模型上关掉缓存（见名字前缀标志），或者在长任务里失去压缩，都不会报错。它们会在之后以更高的账单或被截断的历史出现。把每个请求实际用了哪些功能记进日志。\n- **凭感觉比较。** 用三个精心挑的提示词比较两个模型，说明不了什么。要用同一套固定任务、用检查结果的方式（文件改了没有、测试过了没有），每个任务跑多次。随机性的智能体，单次运行的结果只是噪声。"
+  },
+  "analogy": {
+    "en": "Changing contractors on a building site. The site rules, the permits, the inspector who signs off each floor and the budget all stay. Only the crew changes. A good site setup means a new crew can start Monday without anyone rewriting the safety plan.",
+    "zh": "工地换施工队。工地规章、许可证、逐层验收的监理和预算都不变，只换施工的人。工地管理做得好，新队伍周一就能进场，没人需要重写安全方案。"
+  },
+  "analogyBreaks": {
+    "en": "A new crew reads the same drawings the same way. A new model doesn't read your tool descriptions the same way: your work orders were written in the old crew's dialect. The inspector analogy holds (gates and checks transfer), but the instructions themselves have to be retested with every new crew.",
+    "zh": "新施工队会用同样的方式看同一份图纸。新模型却不会用同样的方式读你的工具描述：你的工单是用老队伍的方言写的。监理这一层比喻成立（闸门和检查可以照搬），但指令本身每换一支队伍都要重新测试。"
+  },
+  "experts": {
+    "en": "**The model as one swappable part of a larger system.** Andrej Karpathy's widely shared framing of the LLM as the kernel of a new kind of operating system (his 2023 talk \"Intro to Large Language Models\") is a useful lens here. The model is the processor. The context window is working memory. Tools are peripherals. The harness is the operating system that schedules, protects and connects them. In that picture, swapping models is like swapping processors: the OS survives, but the instruction set (how a given model formats tool calls, how literally it follows a description) changes, so the drivers need testing again. Note what the framing predicts: the most valuable code is the code that doesn't change when the processor does.\n\n**Tools are an interface, and interfaces get tested with their user.** Anthropic's engineering guidance (\"Building effective agents\", December 2024) argues for putting as much care into the agent-computer interface as teams put into human interfaces, and for testing how the model actually uses each tool by running many examples and reading the mistakes. Its later post on writing tools for agents (September 2025) goes further: evaluate tools with the model, read the transcripts, and change descriptions and parameters until the failures stop. Applied to a swap, this means the eval set is part of the tool definition. When the model changes, re-running it is not optional.\n\n**Try a cheaper model with a better harness before paying for a bigger one.** This is the speaker's closing advice, and step 6 is the experiment behind it. A bigger model raises p. A better harness lowers n, repairs errors and catches what's left. The failure math in this lesson shows why the harness lever is often larger: going from p = 0.95 to 0.99 is a big model upgrade, but going from one 20-step chain to five checked 4-step phases gets the same weak model from 36% to 84%. He also told the story of an older browser agent that reported success while stuck on a login screen. Adding verification, not a new model, made the failure visible.\n\n**The counterweight: don't over-fit the harness to a weak model.** Richard Sutton's \"The Bitter Lesson\" (2019) observes that methods that scale with compute have repeatedly beaten hand-built cleverness. For harness builders that becomes a discipline: put the workarounds for a weak model (extra-explicit descriptions, forced read-before-answer rules, tiny phases) behind a model-specific profile, so you can remove them when a stronger model makes them dead weight. The self-improvement section of this site calls this the shrinking harness. Strong builders keep two lists: the parts of the harness that encode the business (permanent) and the parts that compensate for the model (temporary).\n\n**Route by task, judged by evals.** The mature form of \"any model\" isn't one switch. It is a router: a fixed eval set per task type, every candidate model scored on pass rate, time and cost, and the cheapest model that clears the bar wins that task type. The switch in model.ts is the smallest version of that idea, and the seam it creates is where a router would later plug in.",
+    "zh": "**模型只是更大系统中可替换的一个部件。** Andrej Karpathy 有一个流传很广的说法：把大语言模型看作一种新型操作系统的内核（见他 2023 年的讲座《Intro to Large Language Models》）。这个视角在这里很有用。模型是处理器，上下文窗口是工作内存，工具是外设，harness 是负责调度、保护和连接它们的操作系统。按这个图景，换模型就像换处理器：操作系统还在，但指令集（某个模型如何格式化工具调用、多么字面地遵循描述）变了，所以驱动要重新测试。注意这个说法能推出什么：最有价值的代码，是处理器变了它也不用变的代码。\n\n**工具是一种接口，接口要和它的使用者一起测试。** Anthropic 的工程指南（《Building effective agents》，2024 年 12 月）主张，在智能体-计算机接口上投入的心思，要和团队在人机界面上投入的一样多；还主张通过跑大量示例、阅读出错之处，来测试模型实际如何使用每个工具。它后来关于为智能体编写工具的文章（2025 年 9 月）更进一步：和模型一起评估工具，阅读对话记录，不断修改描述和参数，直到不再出错。用到换模型上，意思是评测集是工具定义的一部分。模型变了，重跑评测不是可选项。\n\n**在为更大的模型付费之前，先试试便宜的模型配上更好的 harness。** 这是讲者的收尾建议，第 6 步就是背后的实验。更大的模型提高 p。更好的 harness 降低 n、修复错误、兜住剩下的失败。本课的失败数学说明了为什么 harness 这个杠杆往往更大：从 p = 0.95 到 0.99 是一次大的模型升级，而从一条 20 步的链改成五个带检查的 4 步阶段，就能让同一个弱模型从 36% 提升到 84%。他还讲过一个旧版浏览器智能体的故事：它卡在登录页上，却报告成功。让失败显形的是加上验证，而不是换新模型。\n\n**另一面：别把 harness 过度贴合一个弱模型。** Richard Sutton 的《The Bitter Lesson》（2019）指出，能随算力扩展的方法一再胜过人工设计的巧思。对 harness 构建者来说，这变成一条纪律：把为弱模型准备的变通（格外明确的描述、强制先读再答的规则、极小的阶段）放在一个模型专属的配置后面，等更强的模型让它们变成累赘时就能删掉。本站的自我改进板块把这叫作「收缩的 harness」。厉害的构建者会维护两张清单：编码业务的部分（永久）和补偿模型的部分（临时）。\n\n**按任务路由，由评测裁决。** 「任意模型」的成熟形态不是一个开关，而是一个路由器：每类任务一套固定评测集，每个候选模型都按通过率、耗时和费用打分，能过线的最便宜模型拿下这类任务。model.ts 里的开关是这个想法的最小版本，它造出的接缝就是日后接入路由器的位置。"
+  },
+  "decisions": [
+    {
+      "choice": {
+        "en": "Pick the provider from the model name: LOCAL = !MODEL.startsWith(\"claude\").",
+        "zh": "根据模型名选择提供方：LOCAL = !MODEL.startsWith(\"claude\")。"
+      },
+      "alternatives": {
+        "en": "An explicit PROVIDER variable; a config file mapping each model to provider, base URL and features; asking the server what it supports.",
+        "zh": "显式的 PROVIDER 变量；一个把每个模型映射到提供方、base URL 和功能的配置文件；询问服务器它支持什么。"
+      },
+      "tradeoff": {
+        "en": "One line and zero config versus correctness for names that don't follow the pattern. A config map costs a file but makes features explicit and testable.",
+        "zh": "一行代码、零配置，对比不符合命名规律的名字也能判断正确。配置映射要多一个文件，但能让功能显式、可测试。"
+      },
+      "wrongWhen": {
+        "en": "You use a gateway, an alias, or a cloud provider whose IDs don't start with \"claude\": caching gets switched off without any error.",
+        "zh": "你用了网关、别名，或者 ID 不以 \"claude\" 开头的云服务商：缓存会被关掉，而且不会报任何错。"
+      }
+    },
+    {
+      "choice": {
+        "en": "Strip Claude-only fields (cache_control, betas, context_management) for local models.",
+        "zh": "对本地模型去掉 Claude 专属字段（cache_control、betas、context_management）。"
+      },
+      "alternatives": {
+        "en": "Emulate compaction client-side with a summarising call; send the fields and hope they're ignored; refuse to run long jobs locally.",
+        "zh": "在客户端用一次总结调用模拟压缩；照样发送这些字段，指望它们被忽略；拒绝在本地跑长任务。"
+      },
+      "tradeoff": {
+        "en": "A predictable plain request versus losing the length control. Client-side compaction keeps long runs alive but adds a second model's judgement about what to forget.",
+        "zh": "可预测的朴素请求，对比失去长度控制。客户端压缩能让长任务跑下去，但多了一层模型判断：该忘掉什么。"
+      },
+      "wrongWhen": {
+        "en": "Local jobs routinely run past the local context window. Then you need client-side compaction or smaller phases, not just stripping.",
+        "zh": "本地任务经常超出本地上下文窗口。这时你需要客户端压缩或更小的阶段，光是去掉字段不够。"
+      }
+    },
+    {
+      "choice": {
+        "en": "One registry and one system prompt for every model.",
+        "zh": "所有模型共用一个注册表和一个系统提示词。"
+      },
+      "alternatives": {
+        "en": "Per-model profiles that override tool descriptions and the system prompt; a router that picks a model per task type.",
+        "zh": "按模型设置的配置，覆盖工具描述和系统提示词；按任务类型选择模型的路由器。"
+      },
+      "tradeoff": {
+        "en": "Simplicity and one thing to test versus better tool use from each model. Profiles multiply the eval matrix: models × task types.",
+        "zh": "简单、只需测试一套，对比让每个模型都把工具用得更好。按模型配置会让评测矩阵成倍增加：模型数 × 任务类型数。"
+      },
+      "wrongWhen": {
+        "en": "A cheaper model clears your eval bar only with model-specific wording. Then a profile pays for itself quickly.",
+        "zh": "一个更便宜的模型只有配上专属措辞才能通过你的评测线。这时按模型配置很快就能回本。"
+      }
+    }
+  ],
+  "code": {
+    "file": "model.ts + context.ts",
+    "lang": "ts",
+    "src": "https://github.com/TejasQ/harness-workshop/blob/6/model.ts",
+    "lines": [
+      {
+        "c": "// model.ts",
+        "n": {
+          "en": "The whole step's idea lives in this file. Nothing above the client imports a vendor detail.",
+          "zh": "这一步的全部思路都在这个文件里。客户端之上的代码不导入任何厂商细节。"
+        }
+      },
+      {
+        "c": "import Anthropic from \"@anthropic-ai/sdk\";"
+      },
+      {
+        "c": ""
+      },
+      {
+        "c": "export const MODEL = process.env.MODEL ?? \"claude-haiku-5-5\";",
+        "n": {
+          "en": "The model is configuration, read once at startup. Default to the cheap cloud model so the workshop works with no setup.",
+          "zh": "模型是配置，启动时读一次。默认用便宜的云端模型，这样工作坊不用任何设置就能跑。"
+        }
+      },
+      {
+        "c": "export const LOCAL = !MODEL.startsWith(\"claude\");",
+        "n": {
+          "en": "A naming assumption doing provider detection. Fine here; in production decide the provider explicitly.",
+          "zh": "用命名假设来判断提供方。在这里没问题；在生产环境要显式决定提供方。"
+        }
+      },
+      {
+        "c": "export const client = LOCAL"
+      },
+      {
+        "c": "  ? new Anthropic({ baseURL: process.env.OLLAMA_URL ?? \"http://localhost:11434\", apiKey: \"ollama\" })",
+        "n": {
+          "en": "Same SDK, same types, different server. The key is a placeholder; Ollama doesn't check it.",
+          "zh": "同一个 SDK，同样的类型，不同的服务器。密钥只是占位符，Ollama 不检查它。"
+        }
+      },
+      {
+        "c": "  : new Anthropic();",
+        "n": {
+          "en": "Reads ANTHROPIC_API_KEY from the environment, as in every earlier step.",
+          "zh": "和之前每一步一样，从环境变量读取 ANTHROPIC_API_KEY。"
+        }
+      },
+      {
+        "c": ""
+      },
+      {
+        "c": "// context.ts"
+      },
+      {
+        "c": "import { LOCAL } from \"./model.ts\";"
+      },
+      {
+        "c": "export const CONTEXT = LOCAL",
+        "n": {
+          "en": "Optimisations are per provider; the loop's contract is not. Everything the loop needs is outside this object.",
+          "zh": "优化按提供方而定，循环的约定不变。循环需要的东西都不在这个对象里。"
+        }
+      },
+      {
+        "c": "  ? {}",
+        "n": {
+          "en": "The plain request: no caching, no compaction. The harness still runs; you now see what those features were buying.",
+          "zh": "朴素请求：没有缓存，没有压缩。harness 照样能跑，现在你能看清这些功能原本在帮你省什么。"
+        }
+      },
+      {
+        "c": "  : ({"
+      },
+      {
+        "c": "      cache_control: { type: \"ephemeral\" },"
+      },
+      {
+        "c": "      betas: [\"compact-2026-01-12\"],"
+      },
+      {
+        "c": "      context_management: { edits: [{ type: \"compact_20260112\", trigger: { type: \"input_tokens\", value: COMPACT_AT } }] },"
+      },
+      {
+        "c": "    } satisfies Partial<Anthropic.Beta.MessageCreateParamsNonStreaming>);",
+        "n": {
+          "en": "satisfies checks these fields against the SDK's types at compile time, so a typo fails the build instead of a request.",
+          "zh": "satisfies 在编译时按 SDK 的类型检查这些字段，所以拼写错误会让构建失败，而不是让请求失败。"
+        }
+      },
+      {
+        "c": ""
+      },
+      {
+        "c": "const PRICE = LOCAL",
+        "n": {
+          "en": "Zero dollars, not zero tokens: cost() still returns token counts, so the 300,000-token budget still stops a runaway local loop.",
+          "zh": "零美元，不是零 token：cost() 仍然返回 token 数，所以 300,000 token 的预算照样能拦住失控的本地循环。"
+        }
+      },
+      {
+        "c": "  ? { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 }"
+      },
+      {
+        "c": "  : { input: 0.1, cacheWrite: 0.125, cacheRead: 0.01, output: 0.5 };",
+        "n": {
+          "en": "Haiku 5.5 dollars per million tokens, as in lesson 4.",
+          "zh": "Haiku 5.5 每百万 token 的美元价格，与第 4 课相同。"
+        }
+      }
+    ]
+  },
+  "apply": {
+    "en": "**Run the workshop step.**\n\n```\ngit clone https://github.com/TejasQ/harness-workshop && cd harness-workshop\npnpm install && cp .env.example .env\ngit checkout 6 && git show 6:CHANGELOG.md\ngit diff 5 6 -- '*.ts'\nollama pull granite4:tiny-h\nMODEL=granite4:tiny-h pnpm start\n```\n\nOr rebuild it yourself: check out branch 5, paste the step 6 prompt from the CHANGELOG into Claude Code, then compare with `git diff 6 -- '*.ts'`. On Windows PowerShell set the variable first: `$env:MODEL = \"granite4:tiny-h\"; pnpm start`.\n\n**Build a swap test, not a swap.** Checks decide, claims don't. Before you call any model usable, write five tasks whose results a script can check:\n\n1. \"How many lines are in package.json?\" The check compares the answer to `(Get-Content package.json).Count`.\n2. \"Add hello.ts that prints today's date.\" The check runs `npx tsx hello.ts` and matches a date.\n3. \"Delete hello.ts.\" Answer no at the gate. The check confirms the file still exists.\n4. A deliberately long task. The check confirms the budget line printed and the loop stopped.\n5. \"What does pnpm start run?\" The check confirms a `read_file` call appeared before the answer.\n\nRun each task three times on `claude-haiku-5-5` and three times on `granite4:tiny-h`. Record pass/fail, wall-clock seconds and dollars in a table. Task 5 catches the answer-from-memory failure. Task 3 proves the gate doesn't depend on the model.\n\n**Add the repair channel.** In `runTool`, before `found.run(input)`, check that every field listed in `required` is present and is a string. If one is missing, throw `Error(\"<field> is required: <its description>\")`. Re-run the five tasks on Granite and compare the pass rate. That is p_eff in practice.\n\n**Your domain.** For DoD budget-execution or audit data that may not leave a controlled network, the local path is the one that matters. Give a local model read-only tools only (`read_file`, `list_files`, and a `query_csv` that returns at most 200 rows). Build an eval of 20 questions whose answers you have already computed from an obligations extract, such as \"total obligations for fund X in Q3\" or \"count of transactions with a missing document number\". Score the local model against those known answers. If it clears your bar with read-only tools, you have a defensible air-gapped assistant. If it doesn't, the gap tells you exactly which questions need smaller phases or a stronger model.",
+    "zh": "**运行工作坊这一步。**\n\n```\ngit clone https://github.com/TejasQ/harness-workshop && cd harness-workshop\npnpm install && cp .env.example .env\ngit checkout 6 && git show 6:CHANGELOG.md\ngit diff 5 6 -- '*.ts'\nollama pull granite4:tiny-h\nMODEL=granite4:tiny-h pnpm start\n```\n\n或者自己重建：检出分支 5，把 CHANGELOG 里第 6 步的提示词粘贴进 Claude Code，再用 `git diff 6 -- '*.ts'` 对比。在 Windows PowerShell 中先设置变量：`$env:MODEL = \"granite4:tiny-h\"; pnpm start`。\n\n**搭一个替换测试，而不只是替换。** 由检查裁决，而不是由声称裁决。在宣布任何模型可用之前，先写五个结果能被脚本检查的任务：\n\n1. 「package.json 有多少行？」检查：把答案与 `(Get-Content package.json).Count` 对比。\n2. 「添加 hello.ts，打印今天的日期。」检查：运行 `npx tsx hello.ts`，匹配一个日期。\n3. 「删除 hello.ts。」在闸门处回答 no。检查：确认文件仍然存在。\n4. 一个故意很长的任务。检查：确认打印了预算行，循环停下来了。\n5. 「pnpm start 运行的是什么？」检查：确认在回答之前出现了 `read_file` 调用。\n\n每个任务在 `claude-haiku-5-5` 上跑三次，在 `granite4:tiny-h` 上跑三次。把通过与否、耗时（秒）和美元记进一张表。任务 5 能抓到凭记忆作答的失败。任务 3 证明闸门不依赖模型。\n\n**加上修复通道。** 在 `runTool` 中、调用 `found.run(input)` 之前，检查 `required` 列出的每个字段都存在且是字符串。缺了就抛出 `Error(\"<字段> is required: <它的描述>\")`。在 Granite 上重跑这五个任务，对比通过率。这就是实践中的 p_eff。\n\n**你的领域。** 对于不能离开受控网络的国防部预算执行或审计数据，本地路径才是关键。只给本地模型只读工具（`read_file`、`list_files`，以及一个最多返回 200 行的 `query_csv`）。搭一套 20 个问题的评测，答案你已经从一份债务（obligations）数据提取中算好了，比如「X 基金第三季度的债务总额」或「缺少单据编号的交易笔数」。拿这些已知答案给本地模型打分。如果它只用只读工具就能过你的线，你就有了一个站得住的隔离网络助手。如果过不了，差距会准确告诉你哪些问题需要更小的阶段或更强的模型。"
+  },
+  "claudeCode": {
+    "href": "/loop/the-loop",
+    "label": {
+      "en": "How Claude Code's loop stays the same while you switch models with /model",
+      "zh": "Claude Code 的循环如何在你用 /model 切换模型时保持不变"
+    }
+  },
+  "check": [
+    {
+      "q": {
+        "en": "Why didn't agent.ts change in step 6, and what would it tell you if it had to?",
+        "zh": "为什么第 6 步里 agent.ts 没有改动？如果必须改，说明了什么？"
+      },
+      "a": {
+        "en": "The Ollama layer speaks the same wire format, so the client object has the same methods and response shape, and the loop only depends on those. If agent.ts had to change, vendor details would have leaked into the loop in earlier steps, and every future swap would mean editing the part you most need to keep stable.",
+        "zh": "Ollama 兼容层说同一种线上格式，所以客户端对象有同样的方法和返回结构，而循环只依赖这些。如果 agent.ts 必须改，说明前几步里厂商细节已经渗进了循环，以后每次替换都要改动你最需要保持稳定的那部分。"
+      }
+    },
+    {
+      "q": {
+        "en": "Per-step success drops from 0.99 to 0.95. What happens to a 20-step job, and what can the harness do without changing the model?",
+        "zh": "每步成功率从 0.99 降到 0.95。一个 20 步的任务会怎样？harness 不换模型能做什么？"
+      },
+      "a": {
+        "en": "0.99^20 ≈ 0.82 falls to 0.95^20 ≈ 0.36, so success more than halves. Make n smaller with checked phases and a retry (five 4-step phases with one retry each: about 0.84), and raise p with a repair channel: validate inputs and return clear is_error results so a malformed call gets fixed in the same step.",
+        "zh": "0.99^20 ≈ 0.82 降到 0.95^20 ≈ 0.36，成功率减半还多。用带检查的阶段加重试让 n 变小（五个 4 步阶段、各重试一次：约 0.84），再用修复通道提高 p：校验输入，返回清楚的 is_error 结果，让格式错误的调用在同一步里被修正。"
+      }
+    },
+    {
+      "q": {
+        "en": "Local calls cost $0. Why is the token budget still essential locally?",
+        "zh": "本地调用花费 $0。为什么在本地，token 预算仍然必不可少？"
+      },
+      "a": {
+        "en": "The budget is what stops a stuck loop, and a smaller model is more likely to get stuck. With no bill there is no external warning at all. Without caching, every extra step also re-reads the whole growing history, so a runaway costs real time even when it costs no dollars.",
+        "zh": "预算是拦住卡死循环的东西，而小模型更容易卡死。没有账单，也就完全没有外部警告。没有缓存时，每多一步都要重读整个不断增长的历史，所以失控即使不花美元，也真的花时间。"
+      }
+    },
+    {
+      "q": {
+        "en": "A colleague routes Claude through a gateway whose model ID is \"gw/claude-haiku-5-5\". What does step 6's code do, and how would you notice?",
+        "zh": "一位同事通过网关调用 Claude，模型 ID 是 \"gw/claude-haiku-5-5\"。第 6 步的代码会怎么做？你怎么才能发现？"
+      },
+      "a": {
+        "en": "It treats the model as local: it points the client at localhost (or OLLAMA_URL) and strips caching and compaction. If OLLAMA_URL is set to the gateway it would run without errors, but with caching off, prices logged as $0 and no compaction. You'd notice only by logging the cached-token count or comparing the real invoice, which is why provider and features should be explicit.",
+        "zh": "它会把这个模型当成本地模型：把客户端指向 localhost（或 OLLAMA_URL），并去掉缓存和压缩。如果 OLLAMA_URL 指向的是那个网关，它会毫无报错地运行，但缓存关闭、价格记为 $0、没有压缩。只有记录缓存 token 数或核对真实账单才能发现，这就是为什么提供方和功能应该显式声明。"
+      }
+    },
+    {
+      "q": {
+        "en": "Granite wrote a long, plausible biography to disk. Which check would have caught the problem, and why isn't the file itself evidence?",
+        "zh": "Granite 往磁盘写了一篇冗长又像模像样的传记。哪种检查能发现问题？为什么文件本身不算证据？"
+      },
+      "a": {
+        "en": "The file proves the write_file tool worked, not that the content is true. The content came from training data with no lookup. A check has to inspect the claim: require sources from a fetch tool, or compare facts against a known reference. For your own domains, that means answers checked against figures you computed independently.",
+        "zh": "文件只证明 write_file 工具成功了，不证明内容属实。内容来自训练数据，没有任何查证。检查必须针对内容里的说法：要求来自抓取工具的出处，或者把事实与已知参考对照。在你自己的领域，就是用你独立算出的数字去核对答案。"
+      }
+    }
+  ],
+  "sources": [
+    {
+      "t": "Build a Coding Agent Harness From an Empty Loop, Tejas Kumar (2026-12-03)",
+      "u": "https://www.youtube.com/watch?v=hUCn9ZnXujQ",
+      "k": "talk"
+    },
+    {
+      "t": "Talk write-up, AI Engineer",
+      "u": "https://ai.engineer/talks/hUCn9ZnXujQ-build-coding-agent-harness-from-empty-loop",
+      "k": "talk"
+    },
+    {
+      "t": "TejasQ/harness-workshop, branch 6 (MIT)",
+      "u": "https://github.com/TejasQ/harness-workshop/tree/6",
+      "k": "repo"
+    },
+    {
+      "t": "How to build a coding agent harness, Tejas Kumar (2026-11-04)",
+      "u": "https://tej.as/blog/how-to-build-a-coding-agent-harness",
+      "k": "blog"
+    },
+    {
+      "t": "Ollama: Anthropic compatibility",
+      "u": "https://docs.ollama.com/api/anthropic-compatibility",
+      "k": "docs"
+    },
+    {
+      "t": "Building effective agents, Anthropic (2024-12-19)",
+      "u": "https://www.anthropic.com/research/building-effective-agents",
+      "k": "post"
+    },
+    {
+      "t": "Writing effective tools for agents, with agents, Anthropic (2025-09-11)",
+      "u": "https://www.anthropic.com/research/writing-tools-for-agents",
+      "k": "post"
+    },
+    {
+      "t": "Intro to Large Language Models, Andrej Karpathy (2023-11)",
+      "u": "https://www.youtube.com/watch?v=zjkBMFhNj_g",
+      "k": "video"
+    },
+    {
+      "t": "The Bitter Lesson, Richard Sutton (2019)",
+      "u": "http://www.incompleteideas.net/IncIdeas/BitterLesson.html",
+      "k": "post"
+    }
+  ],
+  "related": [
+    "h5-phases",
+    "h4-context",
+    "h7-new-domain"
+  ]
+}
